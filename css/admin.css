@@ -488,3 +488,54 @@
   color: var(--rosa-oscuro);
 }
 .admin__clave .admin__form { margin-top: .6rem; }
+
+/* ---------- categorías de productos ---------- */
+
+.admin__categorias {
+  display: grid;
+  gap: .7rem;
+  margin-top: 1.6rem;
+}
+.admin__categoria {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: .9rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: #fff;
+}
+.admin__categoria-img {
+  display: block;
+  width: 88px;
+  height: 88px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--rosa-tenue);
+}
+.admin__categoria-img--vacia {
+  display: grid;
+  place-items: center;
+  padding: .4rem;
+  font-size: .72rem;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  text-align: center;
+}
+.admin__categoria-media { min-width: 0; }
+.admin__categoria-datos { display: grid; gap: .15rem; min-width: 0; }
+.admin__categoria-datos strong { font-size: 1rem; }
+.admin__categoria-acciones {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .6rem;
+}
+.admin__categoria-acciones form[data-categoria-form],
+.admin__categoria-acciones details {
+  flex: 0 1 auto;
+}
+.admin__categoria-acciones details[open] { flex: 1 1 100%; }
+.admin__categoria-acciones details .admin__form { max-width: none; }

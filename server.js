@@ -78,6 +78,15 @@ const NAV = [
   ["/contacto", "Contacto"],
 ];
 
+const CATEGORIAS_DEFECTO = [
+  { id: "belleza", nombre: "Belleza", detalle: "Todo para tu cabello", icono: "tijeras" },
+  { id: "unas", nombre: "Uñas", detalle: "Detalles que enamoran", icono: "esmalte" },
+  { id: "cosmeticos", nombre: "Cosméticos", detalle: "Resalta tu belleza", icono: "labial" },
+  { id: "fibras", nombre: "Fibras premium", detalle: "Calidad profesional", icono: "fibra" },
+];
+
+const MAX_CATEGORIA = 8 * 1024 * 1024;
+
 const FLOR = `<svg class="marca__flor" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
           <g fill="none" stroke="currentColor" stroke-width="1.2">
             <circle cx="16" cy="8" r="5"/><circle cx="23.5" cy="13.5" r="5"/>
@@ -360,6 +369,10 @@ const responder = (req, res, codigo, tipo, cuerpo, extra = {}) => {
   else res.end(cuerpo);
 };
 
+const responderJson = (req, res, codigo, cuerpo) =>
+  responder(req, res, codigo, "application/json; charset=utf-8",
+    JSON.stringify(cuerpo));
+
 const redirigir = (req, res, destino, extra = {}) => {
   cabeceras(req, res);
   res.writeHead(303, { Location: destino, ...extra });
@@ -592,6 +605,86 @@ const cuentaHTML = (sesion) => {
 
 const anio = () => String(new Date().getFullYear());
 
+/* ---------- categorías ---------- */
+
+const listaCategorias = () =>
+  Array.isArray(datos.categorias) ? datos.categorias : CATEGORIAS_DEFECTO;
+
+const extensionImagen = (bytes) => {
+  if (esPng(bytes)) return "png";
+  if (
+    bytes.length > 12 &&
+    bytes.toString("ascii", 0, 4) === "RIFF" &&
+    bytes.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    return "webp";
+  }
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "jpg";
+  }
+  return "";
+};
+
+const fotoCategoria = (categoria) => {
+  const nombre = String((categoria && categoria.foto) || "");
+  if (!/^cat-[a-z0-9-]+\.(webp|png|jpg|jpeg)$/i.test(nombre)) return "";
+  const ruta = path.join(DATOS_DIR, "categorias", nombre);
+  if (!fs.existsSync(ruta)) return "";
+  const info = fs.statSync(ruta);
+  return `/media/categorias/${nombre}?v=${Math.floor(info.mtimeMs)}`;
+};
+
+const guardarFotoCategoria = (id, bytes) => {
+  const extension = extensionImagen(bytes);
+  if (!extension) return "";
+  const carpeta = path.join(DATOS_DIR, "categorias");
+  fs.mkdirSync(carpeta, { recursive: true, mode: 0o700 });
+  const nombre = `cat-${id}.${extension}`;
+  const destino = path.join(carpeta, nombre);
+  const temporal = destino + ".tmp";
+  fs.writeFileSync(temporal, bytes, { mode: 0o600 });
+  fs.renameSync(temporal, destino);
+  borrarFotoCategoria(id, nombre);
+  return nombre;
+};
+
+const borrarFotoCategoria = (id, conservar = "") => {
+  for (const extension of ["webp", "png", "jpg", "jpeg"]) {
+    const nombre = `cat-${id}.${extension}`;
+    if (nombre === conservar) continue;
+    try {
+      fs.unlinkSync(path.join(DATOS_DIR, "categorias", nombre));
+    } catch (_) {}
+  }
+};
+
+const slugCategoria = (texto, lista) => {
+  const base =
+    String(texto)
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 30) || "categoria";
+  let id = base;
+  let n = 2;
+  while (lista.some((c) => c.id === id)) {
+    id = `${base.slice(0, 26)}-${n}`;
+    n += 1;
+  }
+  return id;
+};
+
+const categoriasPublicas = () =>
+  listaCategorias().map((c) => ({
+    id: String(c.id || ""),
+    nombre: String(c.nombre || ""),
+    detalle: String(c.detalle || ""),
+    icono: String(c.icono || ""),
+    foto: fotoCategoria(c),
+  }));
+
 /* ---------- vistas ---------- */
 
 const leerVista = (nombre) =>
@@ -622,6 +715,7 @@ const variablesBase = (req, sesion) => {
     HERO_FUENTE_LINEA: fuenteCss("titulo", textoHero().fuente_linea),
     HERO_FUENTE_SCRIPT: fuenteCss("script", textoHero().fuente_scripto),
     HERO_FUENTE_PARRAFO: fuenteCss("parrafo", textoHero().fuente_parrafo),
+    CATEGORIAS_JSON: JSON.stringify(categoriasPublicas()).replace(/</g, "\\u003c"),
     CSS_ESTILOS: `/css/estilos.css?v=${VERSION}`,
     CSS_ADMIN: `/css/admin.css?v=${VERSION}`,
     JS_ADMIN: `/js/admin.js?v=${VERSION}`,
@@ -815,6 +909,8 @@ const ERRORES = {
   permiso: "No tienes permiso para esa acción.",
   imagen: "El archivo debe ser un PNG de máximo 10 MB.",
   hero: "No hay una imagen guardada para ajustar.",
+  categoria: "Escribe un nombre de al menos 2 letras.",
+  foto: "La foto no es válida. Usa JPG, PNG o WebP.",
 };
 
 const avisoError = (codigo) =>
@@ -833,6 +929,9 @@ const AVISOS_OK = {
   hero: "Imagen del inicio publicada.",
   "hero-quitada": "Imagen quitada.",
   textos: "Textos guardados.",
+  categoria: "Categoría creada.",
+  "categoria-editada": "Categoría actualizada.",
+  "categoria-eliminada": "Categoría eliminada.",
 };
 
 const avisoOk = (codigo) =>
@@ -1030,6 +1129,99 @@ const heroBloqueHTML = () => {
       </section>`;
 };
 
+const productosBloqueHTML = () => {
+  const lista = listaCategorias();
+  const filas = lista.length
+    ? lista
+        .map((c) => {
+          const id = escapar(c.id);
+          const nombre = escapar(c.nombre);
+          const detalle = escapar(c.detalle || "");
+          const foto = fotoCategoria(c);
+          const miniatura = foto
+            ? `<img class="admin__categoria-img" src="${foto}" alt="" width="88" height="88" loading="lazy" decoding="async">`
+            : '<span class="admin__categoria-img admin__categoria-img--vacia">Sin foto</span>';
+          return `<article class="admin__categoria">
+            <div class="admin__categoria-media">${miniatura}</div>
+            <div class="admin__categoria-datos">
+              <strong>${nombre}</strong>
+              <span class="admin__sub">${detalle || "Sin frase"}</span>
+            </div>
+            <div class="admin__categoria-acciones">
+              <details class="admin__clave">
+                <summary>Editar</summary>
+                <form class="admin__form" data-categoria-form data-modo="editar" data-id="${id}">
+                  <label for="cat-nombre-${id}">Nombre</label>
+                  <input id="cat-nombre-${id}" name="nombre" type="text"
+                         maxlength="40" required value="${nombre}">
+                  <label for="cat-detalle-${id}">Frase corta</label>
+                  <input id="cat-detalle-${id}" name="detalle" type="text"
+                         maxlength="70" value="${detalle}">
+                  <label for="cat-foto-${id}">Foto</label>
+                  <div class="admin__archivo-caja">
+                    <input id="cat-foto-${id}" type="file" data-foto
+                           accept="image/jpeg,image/png,image/webp"
+                           class="admin__archivo-input">
+                    <label class="boton boton--contorno boton--compacto"
+                           for="cat-foto-${id}">Elegir foto</label>
+                    <span class="admin__sub" data-foto-nombre>${
+                      foto ? "Foto actual" : "Ningún archivo"
+                    }</span>
+                  </div>
+                  <button class="boton boton--rosa boton--compacto" type="submit">
+                    Guardar cambios
+                  </button>
+                  <p class="admin__sub" data-categoria-estado role="status"></p>
+                </form>
+              </details>
+              <form method="post" action="/admin/categorias/eliminar"
+                    data-confirm="¿Eliminar la categoría ${nombre}?">
+                <input type="hidden" name="id" value="${id}">
+                <button class="boton boton--contorno boton--compacto" type="submit">
+                  Eliminar
+                </button>
+              </form>
+            </div>
+          </article>`;
+        })
+        .join("")
+    : '<p class="admin__sub">Todavía no hay categorías. Crea la primera arriba.</p>';
+
+  return `<section class="admin__bloque" aria-labelledby="productos-titulo">
+        <h2 id="productos-titulo">Productos</h2>
+        <p class="admin__texto">
+          Crea las categorías de la tienda y ponles una foto. Las imágenes se
+          reducen y optimizan solas antes de subirse para que la página cargue
+          rápido.
+        </p>
+
+        <form class="admin__form" data-categoria-form data-modo="crear">
+          <fieldset class="admin__campo">
+            <legend>Nueva categoría</legend>
+            <label for="cat-nombre">Nombre</label>
+            <input id="cat-nombre" name="nombre" type="text" maxlength="40"
+                   required placeholder="Ej. Maquillaje">
+            <label for="cat-detalle">Frase corta</label>
+            <input id="cat-detalle" name="detalle" type="text" maxlength="70"
+                   placeholder="Ej. Resalta tu belleza">
+            <label for="cat-foto">Foto (opcional)</label>
+            <div class="admin__archivo-caja">
+              <input id="cat-foto" type="file" data-foto
+                     accept="image/jpeg,image/png,image/webp"
+                     class="admin__archivo-input">
+              <label class="boton boton--contorno boton--compacto"
+                     for="cat-foto">Elegir foto</label>
+              <span class="admin__sub" data-foto-nombre>Ningún archivo</span>
+            </div>
+            <button class="boton boton--rosa" type="submit">Crear categoría</button>
+            <p class="admin__sub" data-categoria-estado role="status"></p>
+          </fieldset>
+        </form>
+
+        <div class="admin__categorias">${filas}</div>
+      </section>`;
+};
+
 const usuariosBloqueHTML = (sesion) => {
   const orden = { admin: 0, vendedor: 1 };
   const lista = usuariosVisibles(sesion).slice().sort(
@@ -1145,6 +1337,20 @@ const manejar = async (req, res) => {
 
   if (ruta === "/health") {
     responder(req, res, 200, "text/plain; charset=utf-8", "ok");
+    return;
+  }
+
+  if (ruta.startsWith("/media/categorias/")) {
+    if (metodo !== "GET" && metodo !== "HEAD") {
+      responder(req, res, 405, "text/plain; charset=utf-8", "Método no permitido");
+      return;
+    }
+    const nombre = ruta.slice("/media/categorias/".length);
+    if (!/^cat-[a-z0-9-]+\.(webp|png|jpg|jpeg)$/i.test(nombre)) {
+      responder(req, res, 404, "text/plain; charset=utf-8", "No encontrado");
+      return;
+    }
+    servirArchivo(req, res, path.join(DATOS_DIR, "categorias", nombre));
     return;
   }
 
@@ -1339,10 +1545,12 @@ const manejar = async (req, res) => {
       ? [
           ["configuracion", "Configuración"],
           ["diseno", "Diseño"],
+          ["productos", "Productos"],
           ["usuarios", "Usuarios"],
         ]
       : [
           ["diseno", "Diseño"],
+          ["productos", "Productos"],
           ["usuarios", "Usuarios"],
         ];
     const pedida = String(url.searchParams.get("tab") || "diseno");
@@ -1350,6 +1558,7 @@ const manejar = async (req, res) => {
     const bloques = {
       configuracion: esSuper ? panelBloqueHTML() : "",
       diseno: heroBloqueHTML(),
+      productos: productosBloqueHTML(),
       usuarios: usuariosBloqueHTML(sesion),
     };
     const TABS = secciones
@@ -1496,6 +1705,130 @@ const manejar = async (req, res) => {
     datos.usuarios = datos.usuarios.filter((u) => u.id !== id);
     guardarDatos();
     redirigir(req, res, "/admin?ok=eliminado&tab=usuarios");
+    return;
+  }
+
+  // categorías de productos
+  const puedeCategorias =
+    sesion && (sesion.rol === "admin" || sesion.rol === "super");
+
+  if (ruta === "/admin/categorias" && metodo === "POST") {
+    if (!puedeCategorias) {
+      responderJson(req, res, 401, { error: "sesion" });
+      return;
+    }
+    const nombre = String(url.searchParams.get("nombre") || "")
+      .trim()
+      .slice(0, 40);
+    const detalle = String(url.searchParams.get("detalle") || "")
+      .trim()
+      .slice(0, 70);
+    if (nombre.length < 2) {
+      responderJson(req, res, 400, { error: "categoria" });
+      return;
+    }
+    const lista = listaCategorias().slice();
+    if (
+      lista.some(
+        (c) => String(c.nombre || "").toLowerCase() === nombre.toLowerCase()
+      )
+    ) {
+      responderJson(req, res, 409, { error: "existe" });
+      return;
+    }
+    let bytes = Buffer.alloc(0);
+    try {
+      bytes = await leerBinario(req, MAX_CATEGORIA);
+    } catch (_) {
+      responderJson(req, res, 413, { error: "foto" });
+      return;
+    }
+    const id = slugCategoria(nombre, lista);
+    let foto = "";
+    if (bytes.length) {
+      if (!extensionImagen(bytes)) {
+        responderJson(req, res, 400, { error: "foto" });
+        return;
+      }
+      foto = guardarFotoCategoria(id, bytes);
+    }
+    lista.push({ id, nombre, detalle, foto });
+    datos.categorias = lista;
+    guardarDatos();
+    responderJson(req, res, 200, { ok: true, id });
+    return;
+  }
+
+  if (ruta === "/admin/categorias/editar" && metodo === "POST") {
+    if (!puedeCategorias) {
+      responderJson(req, res, 401, { error: "sesion" });
+      return;
+    }
+    const id = String(url.searchParams.get("id") || "");
+    const lista = listaCategorias().slice();
+    const indice = lista.findIndex((c) => c.id === id);
+    if (indice < 0) {
+      responderJson(req, res, 404, { error: "categoria" });
+      return;
+    }
+    const nombre = String(url.searchParams.get("nombre") || "")
+      .trim()
+      .slice(0, 40);
+    const detalle = String(url.searchParams.get("detalle") || "")
+      .trim()
+      .slice(0, 70);
+    if (nombre.length < 2) {
+      responderJson(req, res, 400, { error: "categoria" });
+      return;
+    }
+    if (
+      lista.some(
+        (c) =>
+          c.id !== id &&
+          String(c.nombre || "").toLowerCase() === nombre.toLowerCase()
+      )
+    ) {
+      responderJson(req, res, 409, { error: "existe" });
+      return;
+    }
+    let bytes = Buffer.alloc(0);
+    try {
+      bytes = await leerBinario(req, MAX_CATEGORIA);
+    } catch (_) {
+      responderJson(req, res, 413, { error: "foto" });
+      return;
+    }
+    let foto = String(lista[indice].foto || "");
+    if (bytes.length) {
+      if (!extensionImagen(bytes)) {
+        responderJson(req, res, 400, { error: "foto" });
+        return;
+      }
+      foto = guardarFotoCategoria(id, bytes) || foto;
+    }
+    lista[indice] = { ...lista[indice], nombre, detalle, foto };
+    datos.categorias = lista;
+    guardarDatos();
+    responderJson(req, res, 200, { ok: true, id });
+    return;
+  }
+
+  if (ruta === "/admin/categorias/eliminar" && metodo === "POST") {
+    if (!sesion || (sesion.rol !== "admin" && sesion.rol !== "super")) {
+      redirigir(req, res, "/entrar");
+      return;
+    }
+    const campos = await formulario(req);
+    const id = String(campos.get("id") || "");
+    const lista = listaCategorias();
+    if (!lista.some((c) => c.id === id)) {
+      redirigir(req, res, "/admin?error=categoria&tab=productos");
+      return;
+    }
+    datos.categorias = lista.filter((c) => c.id !== id);
+    borrarFotoCategoria(id);
+    guardarDatos();
+    redirigir(req, res, "/admin?ok=categoria-eliminada&tab=productos");
     return;
   }
 

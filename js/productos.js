@@ -14,12 +14,38 @@ const TIENDA = {
   tiktok: "",
 };
 
-const CATEGORIAS = [
+const CATEGORIAS_DEFECTO = [
   { id: "belleza", nombre: "Belleza", detalle: "Todo para tu cabello", icono: "tijeras" },
   { id: "unas", nombre: "Uñas", detalle: "Detalles que enamoran", icono: "esmalte" },
   { id: "cosmeticos", nombre: "Cosméticos", detalle: "Resalta tu belleza", icono: "labial" },
   { id: "fibras", nombre: "Fibras premium", detalle: "Calidad profesional", icono: "fibra" },
 ];
+
+const ICONOS_CATEGORIA = {
+  belleza: "tijeras",
+  unas: "esmalte",
+  cosmeticos: "labial",
+  fibras: "fibra",
+};
+
+/* Las categorías se administran desde el panel. El servidor las deja en
+   #categorias-datos; si no está (por ejemplo, una página vieja en caché),
+   se usan las de siempre. */
+const CATEGORIAS = (() => {
+  const nodo = document.getElementById("categorias-datos");
+  if (!nodo) return CATEGORIAS_DEFECTO;
+  try {
+    const lista = JSON.parse(nodo.textContent);
+    if (!Array.isArray(lista)) return CATEGORIAS_DEFECTO;
+    return lista.map((c) => ({
+      ...c,
+      detalle: c.detalle || "",
+      icono: c.icono || ICONOS_CATEGORIA[c.id] || "paleta",
+    }));
+  } catch (_) {
+    return CATEGORIAS_DEFECTO;
+  }
+})();
 
 const PRODUCTOS = [
   {

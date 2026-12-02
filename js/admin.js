@@ -1,4 +1,4 @@
-/* Administración: imagen del inicio y confirmaciones. */
+/* Administración: imagen del inicio, categorías y confirmaciones. */
 (() => {
   "use strict";
 
@@ -7,6 +7,173 @@
     form.addEventListener("submit", (evento) => {
       const texto = form.getAttribute("data-confirm") || "¿Eliminar?";
       if (!window.confirm(texto)) evento.preventDefault();
+    });
+  });
+
+  /* ---------- imágenes: reducir antes de subir ---------- */
+
+  const cargarConUrl = (file) =>
+    new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const imagen = new Image();
+      imagen.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(imagen);
+      };
+      imagen.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("imagen"));
+      };
+      imagen.src = url;
+    });
+
+  const cargarImagen = (file) => {
+    if (typeof window.createImageBitmap === "function") {
+      return window.createImageBitmap(file).catch(() => cargarConUrl(file));
+    }
+    return cargarConUrl(file);
+  };
+
+  const aBlob = (lienzo, tipo, calidad) =>
+    new Promise((resolve) => lienzo.toBlob(resolve, tipo, calidad));
+
+  const dibujar = (imagen, lienzo, sx, sy, sw, sh) => {
+    const contexto = lienzo.getContext("2d");
+    contexto.imageSmoothingQuality = "high";
+    contexto.drawImage(imagen, sx, sy, sw, sh, 0, 0, lienzo.width, lienzo.height);
+  };
+
+  /* Categorías: recorte cuadrado de hasta 900 px en WebP. */
+  const optimizarCategoria = async (file) => {
+    const imagen = await cargarImagen(file);
+    const ancho = imagen.width || imagen.naturalWidth;
+    const alto = imagen.height || imagen.naturalHeight;
+    const lado = Math.min(ancho, alto);
+    const salida = Math.max(1, Math.min(900, lado));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = salida;
+    lienzo.height = salida;
+    dibujar(
+      imagen,
+      lienzo,
+      (ancho - lado) / 2,
+      (alto - lado) / 2,
+      lado,
+      lado
+    );
+    return (
+      (await aBlob(lienzo, "image/webp", 0.82)) ||
+      (await aBlob(lienzo, "image/jpeg", 0.85))
+    );
+  };
+
+  /* Hero: mantiene la transparencia y limita el lado mayor a 1600 px. */
+  const optimizarHero = async (file) => {
+    const imagen = await cargarImagen(file);
+    const ancho = imagen.width || imagen.naturalWidth;
+    const alto = imagen.height || imagen.naturalHeight;
+    const escala = Math.min(1, 1600 / Math.max(ancho, alto));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.max(1, Math.round(ancho * escala));
+    lienzo.height = Math.max(1, Math.round(alto * escala));
+    dibujar(imagen, lienzo, 0, 0, ancho, alto);
+    return aBlob(lienzo, "image/png");
+  };
+
+  /* ---------- categorías ---------- */
+
+  const MENSAJES_CATEGORIA = {
+    categoria: "Escribe un nombre de al menos 2 letras.",
+    existe: "Ya existe una categoría con ese nombre.",
+    foto: "La foto no es válida. Usa JPG, PNG o WebP.",
+    sesion: "Tu sesión venció. Vuelve a entrar.",
+  };
+
+  document.querySelectorAll("form[data-categoria-form]").forEach((form) => {
+    const entradaFoto = form.querySelector("input[data-foto]");
+    const nombreFoto = form.querySelector("[data-foto-nombre]");
+    const estadoCategoria = form.querySelector("[data-categoria-estado]");
+
+    if (entradaFoto) {
+      entradaFoto.addEventListener("change", () => {
+        const archivo = entradaFoto.files && entradaFoto.files[0];
+        if (nombreFoto) {
+          nombreFoto.textContent = archivo ? archivo.name : "Ningún archivo";
+        }
+      });
+    }
+
+    form.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const modo = form.dataset.modo === "editar" ? "editar" : "crear";
+      const campoNombre = form.querySelector('input[name="nombre"]');
+      const campoDetalle = form.querySelector('input[name="detalle"]');
+      const nombre = String((campoNombre && campoNombre.value) || "").trim();
+      const detalle = String((campoDetalle && campoDetalle.value) || "").trim();
+      const boton = form.querySelector('button[type="submit"]');
+      const mensaje = (texto) => {
+        if (estadoCategoria) estadoCategoria.textContent = texto || "";
+      };
+
+      if (nombre.length < 2) {
+        mensaje(MENSAJES_CATEGORIA.categoria);
+        return;
+      }
+
+      if (boton) boton.disabled = true;
+      mensaje("Guardando…");
+      try {
+        let cuerpo = null;
+        let tipo = "";
+        const archivo = entradaFoto && entradaFoto.files && entradaFoto.files[0];
+        if (archivo) {
+          if (!/^image\/(png|jpeg|webp)$/.test(archivo.type)) {
+            mensaje(MENSAJES_CATEGORIA.foto);
+            if (boton) boton.disabled = false;
+            return;
+          }
+          mensaje("Optimizando foto…");
+          const blob = await optimizarCategoria(archivo);
+          if (!blob) {
+            mensaje(MENSAJES_CATEGORIA.foto);
+            if (boton) boton.disabled = false;
+            return;
+          }
+          cuerpo = blob;
+          tipo = blob.type || "image/webp";
+          mensaje("Guardando…");
+        }
+
+        const params = new URLSearchParams({ nombre, detalle });
+        if (modo === "editar") params.set("id", form.dataset.id || "");
+        const destino =
+          modo === "editar"
+            ? `/admin/categorias/editar?${params}`
+            : `/admin/categorias?${params}`;
+        const respuesta = await fetch(destino, {
+          method: "POST",
+          headers: tipo ? { "Content-Type": tipo } : {},
+          body: cuerpo || undefined,
+        });
+        const datos = await respuesta.json().catch(() => ({}));
+        if (respuesta.status === 401) {
+          window.location.href = "/entrar";
+          return;
+        }
+        if (respuesta.ok && datos.ok) {
+          const aviso = modo === "editar" ? "categoria-editada" : "categoria";
+          window.location.href = `/admin?ok=${aviso}&tab=productos`;
+          return;
+        }
+        mensaje(
+          MENSAJES_CATEGORIA[datos.error] ||
+            "No se pudo guardar la categoría."
+        );
+      } catch (_) {
+        mensaje("No se pudo conectar. Intenta de nuevo.");
+      } finally {
+        if (boton) boton.disabled = false;
+      }
     });
   });
 
@@ -100,7 +267,7 @@
 
   pintar();
 
-  archivo.addEventListener("change", () => {
+  archivo.addEventListener("change", async () => {
     aviso("");
     const file = archivo.files && archivo.files[0];
     if (!file) {
@@ -115,12 +282,27 @@
       if (archivoNombre) archivoNombre.textContent = "Ningún archivo";
       return;
     }
-    if (archivoNombre) archivoNombre.textContent = file.name;
-    limpiarNueva();
-    nuevo = file;
-    urlNueva = URL.createObjectURL(file);
-    mostrarImagen(urlNueva);
-    pintar();
+    if (archivoNombre) archivoNombre.textContent = `${file.name} · optimizando…`;
+    try {
+      const blob = await optimizarHero(file);
+      if (!blob) {
+        aviso("No se pudo procesar el PNG. Prueba con otro archivo.");
+        if (archivoNombre) archivoNombre.textContent = "Ningún archivo";
+        archivo.value = "";
+        return;
+      }
+      limpiarNueva();
+      nuevo = blob;
+      urlNueva = URL.createObjectURL(blob);
+      mostrarImagen(urlNueva);
+      pintar();
+      aviso("Imagen reducida para que la página cargue rápido.");
+      if (archivoNombre) archivoNombre.textContent = file.name;
+    } catch (_) {
+      aviso("No se pudo leer el PNG. Prueba con otro archivo.");
+      if (archivoNombre) archivoNombre.textContent = "Ningún archivo";
+      archivo.value = "";
+    }
   });
 
   escala.addEventListener("input", () => {

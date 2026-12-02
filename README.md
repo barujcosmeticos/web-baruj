@@ -49,10 +49,13 @@ En `/admin` todo está separado en pestañas:
 - **Configuración**: solo la ve la cuenta inicial. Ahí se conecta la web con el
   panel de Conecta2 (URL y token), se sube el logo y se sincroniza el color.
 - **Diseño**: vista previa del inicio, imagen del hero y textos.
+- **Productos**: crear, editar o eliminar las categorías de la tienda y ponerles
+  una foto.
 - **Usuarios**: crear administradores o vendedores, cambiar claves y eliminar.
 
 Cada pestaña tiene su propia dirección (`/admin?tab=diseno`,
-`/admin?tab=usuarios`, `/admin?tab=configuracion`) para poder marcarla.
+`/admin?tab=productos`, `/admin?tab=usuarios`, `/admin?tab=configuracion`)
+para poder marcarla.
 
 ### Inicio: imagen y textos
 
@@ -67,6 +70,19 @@ derecha.
   el **párrafo**. Cada campo conserva el color y permite elegir la tipografía
   entre varias opciones (serif para el título, caligráficas para la frase y
   sans serif para el párrafo); la vista previa cambia mientras se escribe.
+
+### Fotos
+
+Las imágenes se reducen y optimizan **en el navegador antes de subirlas**, para
+que la página no cargue fotos de máxima resolución:
+
+- **Hero**: se mantiene el PNG con transparencia, con el lado mayor a 1600 px.
+- **Categorías**: recorte cuadrado de hasta 900 px convertido a WebP (calidad
+  0.82). Se aceptan JPG, PNG o WebP y la foto resultante suele pesar menos de
+  150 KB.
+
+La carpeta `datos/` guarda las categorías y sus fotos; al eliminar una
+categoría también se borra su foto.
 
 ## Variables de entorno
 

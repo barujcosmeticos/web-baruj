@@ -88,7 +88,12 @@
       (c) => `
       <a class="categoria" href="/productos?categoria=${encodeURIComponent(c.id)}">
         <span class="categoria__media" data-cat="${escapar(c.id)}">
-          ${icono(c.icono)}
+          ${
+            c.foto
+              ? `<img class="categoria__foto" src="${escapar(c.foto)}" alt=""
+                      loading="lazy" decoding="async">`
+              : icono(c.icono)
+          }
           <span class="categoria__flecha" aria-hidden="true">${icono("flecha")}</span>
         </span>
         <h3>${escapar(c.nombre)}</h3>
