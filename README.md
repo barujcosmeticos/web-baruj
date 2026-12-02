@@ -26,7 +26,7 @@ para traer el **logo** y el **color principal**. Sin dependencias: solo Node 18+
 
 2. Abre `http://localhost:3000`. La primera vez redirige a **`/instalar`**.
 3. Crea la **cuenta inicial** (nombre, usuario y clave). Solo se puede hacer una vez.
-4. Entra a `/admin` y conecta el panel:
+4. Entra a `/admin` y, en la pestaña **Configuración**, conecta el panel:
    - **URL del panel**: `https://panel.barujcosmetics.com`
    - **Token del panel**: el **mismo token del agente de Conecta2** (no se crea otro).
    - Guardar y sincronizar.
@@ -44,17 +44,29 @@ Los usuarios son locales de la web; no se validan contra el panel.
   crear, cambiar la clave o eliminar **vendedores**.
 - Un **vendedor** entra a `/vendedor`; todavía no puede ver pedidos ni catálogo.
 
+En `/admin` todo está separado en pestañas:
+
+- **Configuración**: solo la ve la cuenta inicial. Ahí se conecta la web con el
+  panel de Conecta2 (URL y token), se sube el logo y se sincroniza el color.
+- **Diseño**: vista previa del inicio, imagen del hero y textos.
+- **Usuarios**: crear administradores o vendedores, cambiar claves y eliminar.
+
+Cada pestaña tiene su propia dirección (`/admin?tab=diseno`,
+`/admin?tab=usuarios`, `/admin?tab=configuracion`) para poder marcarla.
+
 ### Inicio: imagen y textos
 
-En `/admin`, la cuenta inicial y los administradores ven una vista previa del
-**inicio completo**, con el texto a la izquierda y la imagen a la derecha.
+En la pestaña **Diseño**, la cuenta inicial y los administradores ven una vista
+previa del **inicio completo**, con el texto a la izquierda y la imagen a la
+derecha.
 
 - **Imagen**: un **PNG transparente de hasta 10 MB** reemplaza los dos arcos del
   hero. Se puede mover y ajustar el tamaño antes de aplicar. Al quitarla, ese
   espacio queda vacío con el fondo normal y los arcos no vuelven.
 - **Textos**: se editan el **título principal (H1)**, la **frase en script** y
-  el **párrafo**. Cada campo conserva la tipografía y el color originales; la
-  vista previa se actualiza mientras se escribe.
+  el **párrafo**. Cada campo conserva el color y permite elegir la tipografía
+  entre varias opciones (serif para el título, caligráficas para la frase y
+  sans serif para el párrafo); la vista previa cambia mientras se escribe.
 
 ## Variables de entorno
 

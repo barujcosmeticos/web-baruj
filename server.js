@@ -447,12 +447,72 @@ const numeroHero = (valor, minimo, maximo, defecto) => {
   return Math.max(minimo, Math.min(maximo, numero));
 };
 
+const FUENTES = {
+  titulo: [
+    { clave: "cormorant", nombre: "Cormorant Garamond", css: "'Cormorant Garamond', Georgia, serif" },
+    { clave: "playfair", nombre: "Playfair Display", css: "'Playfair Display', Georgia, serif" },
+    { clave: "lora", nombre: "Lora", css: "Lora, Georgia, serif" },
+    { clave: "libre", nombre: "Libre Baskerville", css: "'Libre Baskerville', Georgia, serif" },
+    { clave: "merriweather", nombre: "Merriweather", css: "Merriweather, Georgia, serif" },
+    { clave: "prata", nombre: "Prata", css: "Prata, Georgia, serif" },
+  ],
+  script: [
+    { clave: "parisienne", nombre: "Parisienne", css: "Parisienne, cursive" },
+    { clave: "greatvibes", nombre: "Great Vibes", css: "'Great Vibes', cursive" },
+    { clave: "dancing", nombre: "Dancing Script", css: "'Dancing Script', cursive" },
+    { clave: "sacramento", nombre: "Sacramento", css: "Sacramento, cursive" },
+    { clave: "allura", nombre: "Allura", css: "Allura, cursive" },
+    { clave: "alexbrush", nombre: "Alex Brush", css: "'Alex Brush', cursive" },
+  ],
+  parrafo: [
+    { clave: "manrope", nombre: "Manrope", css: "Manrope, 'Segoe UI', sans-serif" },
+    { clave: "montserrat", nombre: "Montserrat", css: "Montserrat, 'Segoe UI', sans-serif" },
+    { clave: "poppins", nombre: "Poppins", css: "Poppins, 'Segoe UI', sans-serif" },
+    { clave: "raleway", nombre: "Raleway", css: "Raleway, 'Segoe UI', sans-serif" },
+    { clave: "inter", nombre: "Inter", css: "Inter, 'Segoe UI', sans-serif" },
+    { clave: "nunitosans", nombre: "Nunito Sans", css: "'Nunito Sans', 'Segoe UI', sans-serif" },
+  ],
+};
+
+const FUENTE_DEFECTO = {
+  titulo: "cormorant",
+  script: "parisienne",
+  parrafo: "manrope",
+};
+
+const fuenteValida = (grupo, clave) => {
+  const lista = FUENTES[grupo] || [];
+  const valor = String(clave || "");
+  return lista.some((f) => f.clave === valor) ? valor : FUENTE_DEFECTO[grupo];
+};
+
+const fuenteCss = (grupo, clave) => {
+  const elegida = fuenteValida(grupo, clave);
+  const fuente = FUENTES[grupo].find((f) => f.clave === elegida);
+  return fuente ? fuente.css : "";
+};
+
+const opcionesFuente = (grupo, actual) => {
+  const elegida = fuenteValida(grupo, actual);
+  return FUENTES[grupo]
+    .map(
+      (f) =>
+        `<option value="${f.clave}" data-css="${f.css}" style="font-family: ${f.css}"${
+          f.clave === elegida ? " selected" : ""
+        }>${f.nombre}</option>`
+    )
+    .join("");
+};
+
 const TEXTO_HERO_DEFECTO = {
   linea: "Elegir calidad",
   scripto: "también es una forma de amor propio",
   parrafo:
     "Belleza, uñas, cosméticos y fibras premium elegidos para acompañarte " +
     "todos los días. Piezas que se sienten tan bien como se ven.",
+  fuente_linea: "cormorant",
+  fuente_scripto: "parisienne",
+  fuente_parrafo: "manrope",
 };
 
 const textoHero = () => {
@@ -465,6 +525,9 @@ const textoHero = () => {
     linea: elegir("linea"),
     scripto: elegir("scripto"),
     parrafo: elegir("parrafo"),
+    fuente_linea: fuenteValida("titulo", elegir("fuente_linea")),
+    fuente_scripto: fuenteValida("script", elegir("fuente_scripto")),
+    fuente_parrafo: fuenteValida("parrafo", elegir("fuente_parrafo")),
   };
 };
 
@@ -537,6 +600,9 @@ const variablesBase = (req, sesion) => {
     HERO_LINEA: escapar(textoHero().linea),
     HERO_SCRIPT: escapar(textoHero().scripto),
     HERO_PARRAFO: escapar(textoHero().parrafo),
+    HERO_FUENTE_LINEA: fuenteCss("titulo", textoHero().fuente_linea),
+    HERO_FUENTE_SCRIPT: fuenteCss("script", textoHero().fuente_scripto),
+    HERO_FUENTE_PARRAFO: fuenteCss("parrafo", textoHero().fuente_parrafo),
     ANIO: anio(),
   };
 };
@@ -816,11 +882,11 @@ const heroBloqueHTML = () => {
     : "";
   const t = textoHero();
   return `<section class="admin__bloque" aria-labelledby="hero-titulo">
-        <h2 id="hero-titulo">Inicio</h2>
+        <h2 id="hero-titulo">Diseño del inicio</h2>
         <p class="admin__texto">
           La vista previa muestra el inicio completo: el texto a la izquierda y
-          el PNG a la derecha. Puedes mover y ajustar el PNG, y editar los
-          textos sin cambiar la tipografía ni el color.
+          el PNG a la derecha. Puedes mover y ajustar el PNG, editar los textos
+          y elegir la tipografía de cada uno; el color se mantiene.
         </p>
 
         <div class="admin__lienzo admin__hero-lienzo">
@@ -828,10 +894,19 @@ const heroBloqueHTML = () => {
             <div class="contenedor hero__interior">
               <div class="hero__texto">
                 <h1>
-                  <span class="hero__linea" id="prev-linea">${escapar(t.linea)}</span>
-                  <span class="hero__scripto" id="prev-scripto">${escapar(t.scripto)}</span>
+                  <span class="hero__linea" id="prev-linea" style="font-family: ${fuenteCss(
+                    "titulo",
+                    t.fuente_linea
+                  )}">${escapar(t.linea)}</span>
+                  <span class="hero__scripto" id="prev-scripto" style="font-family: ${fuenteCss(
+                    "script",
+                    t.fuente_scripto
+                  )}">${escapar(t.scripto)}</span>
                 </h1>
-                <p class="hero__parrafo" id="prev-parrafo">${escapar(t.parrafo)}</p>
+                <p class="hero__parrafo" id="prev-parrafo" style="font-family: ${fuenteCss(
+                  "parrafo",
+                  t.fuente_parrafo
+                )}">${escapar(t.parrafo)}</p>
                 <div class="hero__acciones" aria-hidden="true">
                   <span class="boton boton--rosa">Descubre Baruj</span>
                   <span class="boton boton--contorno">Ver categorías</span>
@@ -885,17 +960,32 @@ const heroBloqueHTML = () => {
           <label for="texto-linea">Título principal (H1)</label>
           <input id="texto-linea" name="linea" type="text" maxlength="120"
                  value="${escapar(t.linea)}">
+          <label for="fuente-linea">Tipografía del título</label>
+          <select id="fuente-linea" name="fuente_linea">${opcionesFuente(
+            "titulo",
+            t.fuente_linea
+          )}</select>
 
           <label for="texto-scripto">Frase en script</label>
           <input id="texto-scripto" name="scripto" type="text" maxlength="160"
                  value="${escapar(t.scripto)}">
+          <label for="fuente-scripto">Tipografía de la frase</label>
+          <select id="fuente-scripto" name="fuente_scripto">${opcionesFuente(
+            "script",
+            t.fuente_scripto
+          )}</select>
 
           <label for="texto-parrafo">Párrafo</label>
           <textarea id="texto-parrafo" name="parrafo" rows="4"
                     maxlength="600">${escapar(t.parrafo)}</textarea>
+          <label for="fuente-parrafo">Tipografía del párrafo</label>
+          <select id="fuente-parrafo" name="fuente_parrafo">${opcionesFuente(
+            "parrafo",
+            t.fuente_parrafo
+          )}</select>
 
           <p class="admin__sub">
-            Cada campo conserva la tipografía y el color del texto original.
+            Puedes cambiar el texto y la tipografía; el color se mantiene.
           </p>
           <button class="boton boton--rosa" type="submit">Guardar textos</button>
         </form>
@@ -1207,12 +1297,36 @@ const manejar = async (req, res) => {
           (u) => u.usuario === sesion.u && u.rol === "admin"
         );
     const nombre = cuenta ? cuenta.nombre || cuenta.usuario : "";
+    const secciones = esSuper
+      ? [
+          ["configuracion", "Configuración"],
+          ["diseno", "Diseño"],
+          ["usuarios", "Usuarios"],
+        ]
+      : [
+          ["diseno", "Diseño"],
+          ["usuarios", "Usuarios"],
+        ];
+    const pedida = String(url.searchParams.get("tab") || "diseno");
+    const tab = secciones.some(([id]) => id === pedida) ? pedida : "diseno";
+    const bloques = {
+      configuracion: esSuper ? panelBloqueHTML() : "",
+      diseno: heroBloqueHTML(),
+      usuarios: usuariosBloqueHTML(sesion),
+    };
+    const TABS = secciones
+      .map(
+        ([id, etiqueta]) =>
+          `<a class="admin__tab${id === tab ? " activo" : ""}" href="/admin?tab=${id}"${
+            id === tab ? ' aria-current="page"' : ""
+          }>${etiqueta}</a>`
+      )
+      .join("");
     paginaSimple(req, res, "admin", {
       SESION: sesion,
-      TITULO_ADMIN: esSuper ? "Configuración" : `Hola, ${escapar(nombre)}`,
-      PANEL_BLOQUE: esSuper ? panelBloqueHTML() : "",
-      HERO_BLOQUE: heroBloqueHTML(),
-      USUARIOS_BLOQUE: usuariosBloqueHTML(sesion),
+      TITULO_ADMIN: esSuper ? "Administración" : `Hola, ${escapar(nombre)}`,
+      TABS: TABS,
+      BLOQUE: bloques[tab],
       PIE_SESION: pieSesionHTML(sesion),
       AVISO:
         avisoOk(url.searchParams.get("ok")) ||
@@ -1227,7 +1341,7 @@ const manejar = async (req, res) => {
       return;
     }
     if (sesion.rol !== "super") {
-      redirigir(req, res, "/admin?error=permiso");
+      redirigir(req, res, "/admin?error=permiso&tab=configuracion");
       return;
     }
     const campos = await formulario(req);
@@ -1235,7 +1349,7 @@ const manejar = async (req, res) => {
     const tokenNuevo = String(campos.get("token") || "").trim();
     const token = tokenNuevo || String((datos.panel && datos.panel.token) || "");
     if (!urlPanelNueva || !token) {
-      redirigir(req, res, "/admin?error=datos");
+      redirigir(req, res, "/admin?error=datos&tab=configuracion");
       return;
     }
     let resultado;
@@ -1245,7 +1359,7 @@ const manejar = async (req, res) => {
       const codigo = ["url", "token", "conexion", "panel"].includes(e.message)
         ? e.message
         : "conexion";
-      redirigir(req, res, `/admin?error=${codigo}`);
+      redirigir(req, res, `/admin?error=${codigo}&tab=configuracion`);
       return;
     }
     datos.panel = {
@@ -1257,7 +1371,7 @@ const manejar = async (req, res) => {
     if (resultado.color) datos.panel.color = resultado.color;
     guardarLogo(resultado.logo);
     guardarDatos();
-    redirigir(req, res, "/admin?ok=1");
+    redirigir(req, res, "/admin?ok=1&tab=configuracion");
     return;
   }
 
@@ -1274,20 +1388,20 @@ const manejar = async (req, res) => {
     const repetir = String(campos.get("repetir") || "");
     const rol = String(campos.get("rol") || "vendedor");
     if (!puedeGestionar(sesion, rol)) {
-      redirigir(req, res, "/admin?error=permiso");
+      redirigir(req, res, "/admin?error=permiso&tab=usuarios");
       return;
     }
     const raiz = String((datos.super && datos.super.usuario) || "").toLowerCase();
     if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) {
-      redirigir(req, res, "/admin?error=usuario");
+      redirigir(req, res, "/admin?error=usuario&tab=usuarios");
       return;
     }
     if (usuario === raiz || buscarUsuario(usuario)) {
-      redirigir(req, res, "/admin?error=existe");
+      redirigir(req, res, "/admin?error=existe&tab=usuarios");
       return;
     }
     if (clave.length < 8 || clave !== repetir) {
-      redirigir(req, res, "/admin?error=clave");
+      redirigir(req, res, "/admin?error=clave&tab=usuarios");
       return;
     }
     datos.usuarios.push({
@@ -1300,7 +1414,7 @@ const manejar = async (req, res) => {
       creado: new Date().toISOString(),
     });
     guardarDatos();
-    redirigir(req, res, "/admin?ok=usuario");
+    redirigir(req, res, "/admin?ok=usuario&tab=usuarios");
     return;
   }
 
@@ -1313,19 +1427,19 @@ const manejar = async (req, res) => {
     const id = String(campos.get("id") || "");
     const objetivo = datos.usuarios.find((u) => u.id === id);
     if (!objetivo || !puedeGestionar(sesion, objetivo.rol)) {
-      redirigir(req, res, "/admin?error=permiso");
+      redirigir(req, res, "/admin?error=permiso&tab=usuarios");
       return;
     }
     const clave = String(campos.get("clave") || "");
     const repetir = String(campos.get("repetir") || "");
     if (clave.length < 8 || clave !== repetir) {
-      redirigir(req, res, "/admin?error=clave");
+      redirigir(req, res, "/admin?error=clave&tab=usuarios");
       return;
     }
     objetivo.clave = hashClave(clave);
     objetivo.v = Number(objetivo.v || 0) + 1;
     guardarDatos();
-    redirigir(req, res, "/admin?ok=clave");
+    redirigir(req, res, "/admin?ok=clave&tab=usuarios");
     return;
   }
 
@@ -1338,12 +1452,12 @@ const manejar = async (req, res) => {
     const id = String(campos.get("id") || "");
     const objetivo = datos.usuarios.find((u) => u.id === id);
     if (!objetivo || !puedeGestionar(sesion, objetivo.rol)) {
-      redirigir(req, res, "/admin?error=permiso");
+      redirigir(req, res, "/admin?error=permiso&tab=usuarios");
       return;
     }
     datos.usuarios = datos.usuarios.filter((u) => u.id !== id);
     guardarDatos();
-    redirigir(req, res, "/admin?ok=eliminado");
+    redirigir(req, res, "/admin?ok=eliminado&tab=usuarios");
     return;
   }
 
@@ -1471,12 +1585,31 @@ const manejar = async (req, res) => {
     const linea = String(campos.get("linea") || "").trim().slice(0, 120);
     const scripto = String(campos.get("scripto") || "").trim().slice(0, 160);
     const parrafo = String(campos.get("parrafo") || "").trim().slice(0, 600);
+    const fuente_linea = fuenteValida(
+      "titulo",
+      String(campos.get("fuente_linea") || "")
+    );
+    const fuente_scripto = fuenteValida(
+      "script",
+      String(campos.get("fuente_scripto") || "")
+    );
+    const fuente_parrafo = fuenteValida(
+      "parrafo",
+      String(campos.get("fuente_parrafo") || "")
+    );
     datos.textos = datos.textos && typeof datos.textos === "object"
       ? datos.textos
       : {};
-    datos.textos.hero = { linea, scripto, parrafo };
+    datos.textos.hero = {
+      linea,
+      scripto,
+      parrafo,
+      fuente_linea,
+      fuente_scripto,
+      fuente_parrafo,
+    };
     guardarDatos();
-    redirigir(req, res, "/admin?ok=textos");
+    redirigir(req, res, "/admin?ok=textos&tab=diseno");
     return;
   }
 

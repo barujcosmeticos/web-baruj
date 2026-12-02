@@ -241,8 +241,36 @@
   color: #9f1239;
 }
 
-.admin__bloque {
+/* ---------- pestañas ---------- */
+
+.admin__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
   margin-top: 2rem;
+  padding: .35rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--sombra-suave);
+}
+.admin__tab {
+  flex: 1 1 auto;
+  padding: .65rem 1.1rem;
+  border-radius: 999px;
+  color: var(--tinta-suave);
+  font-size: .9rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: background .2s ease, color .2s ease;
+}
+.admin__tab:hover { background: var(--rosa-tenue); color: var(--rosa-oscuro); }
+.admin__tab.activo { background: var(--rosa); color: #fff; }
+.admin__tab:focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; }
+
+.admin__bloque {
+  margin-top: 1.25rem;
   padding: 1.5rem;
   border: 1px solid var(--borde);
   border-radius: var(--radio);

@@ -43,6 +43,24 @@
     });
   });
 
+  const camposFuente = {
+    linea: document.getElementById("fuente-linea"),
+    scripto: document.getElementById("fuente-scripto"),
+    parrafo: document.getElementById("fuente-parrafo"),
+  };
+  Object.keys(camposFuente).forEach((clave) => {
+    const campo = camposFuente[clave];
+    const destino = textoPrevio[clave];
+    if (!campo || !destino) return;
+    const pintarFuente = () => {
+      const opcion = campo.selectedOptions && campo.selectedOptions[0];
+      const css = opcion && opcion.dataset ? opcion.dataset.css : "";
+      if (css) destino.style.fontFamily = css;
+    };
+    campo.addEventListener("change", pintarFuente);
+    pintarFuente();
+  });
+
   const MAXIMO = 10 * 1024 * 1024;
   let x = Number(img.dataset.x) || 0;
   let y = Number(img.dataset.y) || 0;
@@ -159,7 +177,7 @@
       datos = await respuesta.json();
     } catch (_) {}
     if (respuesta.ok && datos.ok) {
-      window.location.href = "/admin?ok=hero";
+      window.location.href = "/admin?ok=hero&tab=diseno";
       return;
     }
     if (respuesta.status === 401) {
@@ -219,7 +237,7 @@
     try {
       const respuesta = await fetch("/admin/hero/quitar", { method: "POST" });
       if (respuesta.ok) {
-        window.location.href = "/admin?ok=hero-quitada";
+        window.location.href = "/admin?ok=hero-quitada&tab=diseno";
         return;
       }
       aviso("No se pudo quitar la imagen.");
