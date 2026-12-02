@@ -93,7 +93,10 @@
     lienzo.width = Math.max(1, Math.round(ancho * escala));
     lienzo.height = Math.max(1, Math.round(alto * escala));
     dibujar(imagen, lienzo, 0, 0, ancho, alto);
-    return aBlob(lienzo, "image/png");
+    return (
+      (await aBlob(lienzo, "image/webp", 0.9)) ||
+      (await aBlob(lienzo, "image/png"))
+    );
   };
 
   /* ---------- categorías ---------- */
@@ -592,10 +595,11 @@
       if (archivoNombre) archivoNombre.textContent = "Ningún archivo";
       return;
     }
-    const esPng =
-      file.type === "image/png" || /\.png$/i.test(String(file.name || ""));
-    if (!esPng || file.size > MAXIMO) {
-      aviso("El archivo debe ser un PNG de máximo 10 MB.");
+    const valido =
+      /^image\/(png|webp)$/.test(file.type) ||
+      /\.(png|webp)$/i.test(String(file.name || ""));
+    if (!valido || file.size > MAXIMO) {
+      aviso("El archivo debe ser PNG o WebP de máximo 10 MB.");
       archivo.value = "";
       if (archivoNombre) archivoNombre.textContent = "Ningún archivo";
       return;
@@ -604,7 +608,7 @@
     try {
       const blob = await optimizarHero(file);
       if (!blob) {
-        aviso("No se pudo procesar el PNG. Prueba con otro archivo.");
+        aviso("No se pudo procesar la imagen. Prueba con otro archivo.");
         if (archivoNombre) archivoNombre.textContent = "Ningún archivo";
         archivo.value = "";
         return;
@@ -617,7 +621,7 @@
       aviso("Imagen reducida para que la página cargue rápido.");
       if (archivoNombre) archivoNombre.textContent = file.name;
     } catch (_) {
-      aviso("No se pudo leer el PNG. Prueba con otro archivo.");
+      aviso("No se pudo leer la imagen. Prueba con otro archivo.");
       if (archivoNombre) archivoNombre.textContent = "Ningún archivo";
       archivo.value = "";
     }
@@ -685,12 +689,46 @@
       return;
     }
     const mensajes = {
-      imagen: "El archivo debe ser un PNG de máximo 10 MB.",
+      imagen: "El archivo debe ser PNG o WebP de máximo 10 MB.",
       hero: "No hay una imagen guardada para ajustar.",
       permiso: "No tienes permiso para cambiar esta imagen.",
     };
     aviso(mensajes[datos.error] || "No se pudo guardar la imagen.");
   };
+
+  const optimizar = document.getElementById("hero-optimizar");
+  if (optimizar) {
+    optimizar.addEventListener("click", async () => {
+      if (!hayImagen()) {
+        aviso("No hay una imagen para optimizar.");
+        return;
+      }
+      optimizar.disabled = true;
+      aviso("Optimizando la imagen actual…");
+      try {
+        const descarga = await fetch(img.src, { cache: "no-store" });
+        if (!descarga.ok) throw new Error("imagen");
+        const original = await descarga.blob();
+        const blob = await optimizarHero(original);
+        if (!blob) throw new Error("imagen");
+        const params = new URLSearchParams({
+          escala: String(Number(escala.value) / 100),
+          x: String(x),
+          y: String(y),
+        });
+        const respuesta = await fetch(`/admin/hero?${params}`, {
+          method: "POST",
+          headers: { "Content-Type": blob.type || "image/webp" },
+          body: blob,
+        });
+        await guardar(respuesta);
+      } catch (_) {
+        aviso("No se pudo optimizar la imagen. Intenta de nuevo.");
+      } finally {
+        optimizar.disabled = false;
+      }
+    });
+  }
 
   aplicar.addEventListener("click", async () => {
     if (!hayImagen()) {

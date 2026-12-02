@@ -443,7 +443,7 @@ const archivoLogo = () => {
 
 const archivoHero = () => {
   const nombre = String((datos.hero && datos.hero.archivo) || "");
-  if (nombre !== "hero.png") return "";
+  if (!/^hero\.(png|webp)$/i.test(nombre)) return "";
   return fs.existsSync(path.join(DATOS_DIR, nombre)) ? nombre : "";
 };
 
@@ -1129,7 +1129,7 @@ const servirPublico = (req, res, ruta) => {
 };
 
 const servirMedia = (req, res, nombre) => {
-  if (!/^(logo\.(png|jpg|jpeg|webp|gif)|hero\.png)$/i.test(nombre)) {
+  if (!/^(logo\.(png|jpg|jpeg|webp|gif)|hero\.(png|webp))$/i.test(nombre)) {
     responder(req, res, 404, "text/plain; charset=utf-8", "No encontrado");
     return;
   }
@@ -1302,11 +1302,11 @@ const heroBloqueHTML = () => {
         </div>
 
         <div class="admin__hero-controles">
-          <label class="admin__archivo" for="hero-archivo">Imagen PNG (máx. 10 MB)</label>
+          <label class="admin__archivo" for="hero-archivo">Imagen PNG o WebP (máx. 10 MB)</label>
           <div class="admin__archivo-caja">
-            <input id="hero-archivo" type="file" accept="image/png"
+            <input id="hero-archivo" type="file" accept="image/png,image/webp"
                    class="admin__archivo-input">
-            <label class="boton boton--contorno boton--compacto" for="hero-archivo">Elegir PNG</label>
+            <label class="boton boton--contorno boton--compacto" for="hero-archivo">Elegir imagen</label>
             <span id="hero-archivo-nombre" class="admin__sub">Ningún archivo</span>
           </div>
 
@@ -1320,6 +1320,11 @@ const heroBloqueHTML = () => {
           <div class="admin__hero-botones">
             <button class="boton boton--rosa boton--compacto" id="hero-aplicar" type="button">Aplicar</button>
             <button class="boton boton--contorno boton--compacto" id="hero-reset" type="button">Restablecer</button>
+            ${
+              archivo
+                ? `<button class="boton boton--contorno boton--compacto" id="hero-optimizar" type="button">Optimizar imagen actual</button>`
+                : ""
+            }
             <button class="boton boton--contorno boton--compacto" id="hero-quitar" type="button">Quitar imagen</button>
           </div>
           <p class="admin__sub" id="hero-estado" role="status"></p>
@@ -2366,7 +2371,8 @@ const manejar = async (req, res) => {
         JSON.stringify({ error: "imagen" }));
       return;
     }
-    if (!bytes.length || !esPng(bytes)) {
+    const extension = extensionImagen(bytes);
+    if (!bytes.length || !["png", "webp"].includes(extension)) {
       responder(req, res, 400, "application/json; charset=utf-8",
         JSON.stringify({ error: "imagen" }));
       return;
@@ -2375,13 +2381,20 @@ const manejar = async (req, res) => {
     const x = numeroHero(url.searchParams.get("x"), -50, 50, 0);
     const y = numeroHero(url.searchParams.get("y"), -50, 50, 0);
     fs.mkdirSync(DATOS_DIR, { recursive: true, mode: 0o700 });
-    const destino = path.join(DATOS_DIR, "hero.png");
+    const archivo = `hero.${extension}`;
+    const destino = path.join(DATOS_DIR, archivo);
     const temporal = destino + ".tmp";
     fs.writeFileSync(temporal, bytes, { mode: 0o600 });
     fs.renameSync(temporal, destino);
+    for (const otra of ["hero.png", "hero.webp"]) {
+      if (otra === archivo) continue;
+      try {
+        fs.unlinkSync(path.join(DATOS_DIR, otra));
+      } catch (_) {}
+    }
     datos.hero = {
       reemplazado: true,
-      archivo: "hero.png",
+      archivo,
       escala,
       x,
       y,
@@ -2422,7 +2435,7 @@ const manejar = async (req, res) => {
     const y = numeroHero(ajuste.y, -50, 50, datos.hero.y);
     datos.hero = {
       reemplazado: true,
-      archivo: "hero.png",
+      archivo: String((datos.hero && datos.hero.archivo) || "hero.png"),
       escala,
       x,
       y,
@@ -2446,6 +2459,9 @@ const manejar = async (req, res) => {
     }
     try {
       fs.unlinkSync(path.join(DATOS_DIR, "hero.png"));
+    } catch (_) {}
+    try {
+      fs.unlinkSync(path.join(DATOS_DIR, "hero.webp"));
     } catch (_) {}
     datos.hero = {
       reemplazado: true,
