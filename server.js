@@ -29,6 +29,25 @@ const UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
+// Versión de los archivos estáticos para romper la caché al desplegar.
+const VERSION =
+  (() => {
+    const archivos = [
+      "css/estilos.css",
+      "css/admin.css",
+      "js/productos.js",
+      "js/app.js",
+      "js/admin.js",
+    ];
+    let marca = 0;
+    for (const archivo of archivos) {
+      try {
+        marca = Math.max(marca, fs.statSync(path.join(RAIZ, archivo)).mtimeMs);
+      } catch (_) {}
+    }
+    return String(Math.round(marca));
+  })();
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -603,6 +622,11 @@ const variablesBase = (req, sesion) => {
     HERO_FUENTE_LINEA: fuenteCss("titulo", textoHero().fuente_linea),
     HERO_FUENTE_SCRIPT: fuenteCss("script", textoHero().fuente_scripto),
     HERO_FUENTE_PARRAFO: fuenteCss("parrafo", textoHero().fuente_parrafo),
+    CSS_ESTILOS: `/css/estilos.css?v=${VERSION}`,
+    CSS_ADMIN: `/css/admin.css?v=${VERSION}`,
+    JS_ADMIN: `/js/admin.js?v=${VERSION}`,
+    JS_PRODUCTOS: `/js/productos.js?v=${VERSION}`,
+    JS_APP: `/js/app.js?v=${VERSION}`,
     ANIO: anio(),
   };
 };
