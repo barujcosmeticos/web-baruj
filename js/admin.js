@@ -83,96 +83,73 @@
   /* ---------- categorías ---------- */
 
   const MENSAJES_CATEGORIA = {
-    categoria: "Escribe un nombre de al menos 2 letras.",
-    existe: "Ya existe una categoría con ese nombre.",
+    categoria: "Esa categoría ya no existe en A2. Sincroniza de nuevo.",
     foto: "La foto no es válida. Usa JPG, PNG o WebP.",
     sesion: "Tu sesión venció. Vuelve a entrar.",
   };
 
-  document.querySelectorAll("form[data-categoria-form]").forEach((form) => {
+  document.querySelectorAll("form.admin__visible").forEach((form) => {
+    const casilla = form.querySelector("input[data-visible]");
+    const texto = form.querySelector(".admin__switch-texto");
+    if (!casilla) return;
+    casilla.addEventListener("change", () => {
+      if (texto) texto.textContent = casilla.checked ? "Visible" : "Oculta";
+      form.submit();
+    });
+  });
+
+  document.querySelectorAll("form[data-categoria-foto]").forEach((form) => {
     const entradaFoto = form.querySelector("input[data-foto]");
     const nombreFoto = form.querySelector("[data-foto-nombre]");
     const estadoCategoria = form.querySelector("[data-categoria-estado]");
+    if (!entradaFoto) return;
 
-    if (entradaFoto) {
-      entradaFoto.addEventListener("change", () => {
-        const archivo = entradaFoto.files && entradaFoto.files[0];
-        if (nombreFoto) {
-          nombreFoto.textContent = archivo ? archivo.name : "Ningún archivo";
-        }
-      });
-    }
+    const mensaje = (texto) => {
+      if (estadoCategoria) estadoCategoria.textContent = texto || "";
+    };
 
-    form.addEventListener("submit", async (evento) => {
-      evento.preventDefault();
-      const modo = form.dataset.modo === "editar" ? "editar" : "crear";
-      const campoNombre = form.querySelector('input[name="nombre"]');
-      const campoDetalle = form.querySelector('input[name="detalle"]');
-      const nombre = String((campoNombre && campoNombre.value) || "").trim();
-      const detalle = String((campoDetalle && campoDetalle.value) || "").trim();
-      const boton = form.querySelector('button[type="submit"]');
-      const mensaje = (texto) => {
-        if (estadoCategoria) estadoCategoria.textContent = texto || "";
-      };
-
-      if (nombre.length < 2) {
-        mensaje(MENSAJES_CATEGORIA.categoria);
+    entradaFoto.addEventListener("change", async () => {
+      const archivo = entradaFoto.files && entradaFoto.files[0];
+      if (!archivo) return;
+      if (!/^image\/(png|jpeg|webp)$/.test(archivo.type)) {
+        mensaje(MENSAJES_CATEGORIA.foto);
+        entradaFoto.value = "";
         return;
       }
-
-      if (boton) boton.disabled = true;
-      mensaje("Guardando…");
+      if (nombreFoto) nombreFoto.textContent = archivo.name;
+      mensaje("Optimizando foto…");
       try {
-        let cuerpo = null;
-        let tipo = "";
-        const archivo = entradaFoto && entradaFoto.files && entradaFoto.files[0];
-        if (archivo) {
-          if (!/^image\/(png|jpeg|webp)$/.test(archivo.type)) {
-            mensaje(MENSAJES_CATEGORIA.foto);
-            if (boton) boton.disabled = false;
-            return;
-          }
-          mensaje("Optimizando foto…");
-          const blob = await optimizarCategoria(archivo);
-          if (!blob) {
-            mensaje(MENSAJES_CATEGORIA.foto);
-            if (boton) boton.disabled = false;
-            return;
-          }
-          cuerpo = blob;
-          tipo = blob.type || "image/webp";
-          mensaje("Guardando…");
+        const blob = await optimizarCategoria(archivo);
+        if (!blob) {
+          mensaje(MENSAJES_CATEGORIA.foto);
+          return;
         }
-
-        const params = new URLSearchParams({ nombre, detalle });
-        if (modo === "editar") params.set("id", form.dataset.id || "");
-        const destino =
-          modo === "editar"
-            ? `/admin/categorias/editar?${params}`
-            : `/admin/categorias?${params}`;
-        const respuesta = await fetch(destino, {
-          method: "POST",
-          headers: tipo ? { "Content-Type": tipo } : {},
-          body: cuerpo || undefined,
-        });
+        mensaje("Subiendo…");
+        const codigo = form.dataset.codigo || "";
+        const respuesta = await fetch(
+          `/admin/categorias/foto?codigo=${encodeURIComponent(codigo)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": blob.type || "image/webp" },
+            body: blob,
+          }
+        );
         const datos = await respuesta.json().catch(() => ({}));
         if (respuesta.status === 401) {
           window.location.href = "/entrar";
           return;
         }
         if (respuesta.ok && datos.ok) {
-          const aviso = modo === "editar" ? "categoria-editada" : "categoria";
-          window.location.href = `/admin?ok=${aviso}&tab=productos`;
+          window.location.href = "/admin?ok=foto&tab=productos";
           return;
         }
         mensaje(
-          MENSAJES_CATEGORIA[datos.error] ||
-            "No se pudo guardar la categoría."
+          MENSAJES_CATEGORIA[datos.error] || "No se pudo subir la foto."
         );
+        entradaFoto.value = "";
       } catch (_) {
         mensaje("No se pudo conectar. Intenta de nuevo.");
-      } finally {
-        if (boton) boton.disabled = false;
+        entradaFoto.value = "";
       }
     });
   });

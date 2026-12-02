@@ -49,8 +49,10 @@ En `/admin` todo está separado en pestañas:
 - **Configuración**: solo la ve la cuenta inicial. Ahí se conecta la web con el
   panel de Conecta2 (URL y token), se sube el logo y se sincroniza el color.
 - **Diseño**: vista previa del inicio, imagen del hero y textos.
-- **Productos**: crear, editar o eliminar las categorías de la tienda y ponerles
-  una foto.
+- **Productos**: las categorías y los productos vienen del **A2** (vía agente y
+  panel). Aquí solo se pone la **foto de cada categoría** y se elige con un
+  interruptor cuáles se muestran al público. Las categorías nuevas entran
+  ocultas.
 - **Usuarios**: crear administradores o vendedores, cambiar claves y eliminar.
 
 Cada pestaña tiene su propia dirección (`/admin?tab=diseno`,
@@ -71,18 +73,23 @@ derecha.
   entre varias opciones (serif para el título, caligráficas para la frase y
   sans serif para el párrafo); la vista previa cambia mientras se escribe.
 
-### Fotos
+### Catálogo: A2 → panel → web
 
-Las imágenes se reducen y optimizan **en el navegador antes de subirlas**, para
-que la página no cargue fotos de máxima resolución:
+El agente de Baruj sube las categorías de `Scategoria` y los productos de
+`Sinventario` al panel. La web los descarga con el mismo token del agente
+(`/api/web/catalogo` al arrancar, cada 30 minutos o con el botón
+**Sincronizar ahora**).
 
-- **Hero**: se mantiene el PNG con transparencia, con el lado mayor a 1600 px.
-- **Categorías**: recorte cuadrado de hasta 900 px convertido a WebP (calidad
-  0.82). Se aceptan JPG, PNG o WebP y la foto resultante suele pesar menos de
-  150 KB.
-
-La carpeta `datos/` guarda las categorías y sus fotos; al eliminar una
-categoría también se borra su foto.
+- La categoría y la visibilidad se guardan **por código de A2**: si renombran
+  la categoría, conserva su foto y su interruptor.
+- Si una categoría desaparece del A2, la web la oculta y conserva su foto.
+- Los productos llegan con **referencia (`codigo`), descripción y precio**; los
+  que no tienen precio se muestran como «Precio por WhatsApp».
+- La foto de cada categoría también se reduce en el navegador (cuadrada, máx.
+  900 px, WebP). La imagen del hero se limita a 1600 px conservando la
+  transparencia.
+- El agente de Baruj está en `AGENTE/produccion baruj/`; los demás paneles
+  ignoran las llamadas nuevas, así que el resto de empresas no se afecta.
 
 ## Variables de entorno
 

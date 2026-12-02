@@ -605,9 +605,22 @@ const cuentaHTML = (sesion) => {
 
 const anio = () => String(new Date().getFullYear());
 
-/* ---------- categorías ---------- */
+/* ---------- catálogo (espejo del panel de Baruj) ---------- */
 
-const listaCategorias = () =>
+const catalogoWeb = () =>
+  datos.catalogo && typeof datos.catalogo === "object" ? datos.catalogo : null;
+
+const categoriasCatalogo = () => {
+  const cat = catalogoWeb();
+  return cat && Array.isArray(cat.categorias) ? cat.categorias : [];
+};
+
+const productosCatalogo = () => {
+  const cat = catalogoWeb();
+  return cat && Array.isArray(cat.productos) ? cat.productos : [];
+};
+
+const categoriasHeredadas = () =>
   Array.isArray(datos.categorias) ? datos.categorias : CATEGORIAS_DEFECTO;
 
 const extensionImagen = (bytes) => {
@@ -625,6 +638,9 @@ const extensionImagen = (bytes) => {
   return "";
 };
 
+const claveFoto = (codigo) =>
+  crypto.createHash("sha1").update(String(codigo)).digest("hex").slice(0, 12);
+
 const fotoCategoria = (categoria) => {
   const nombre = String((categoria && categoria.foto) || "");
   if (!/^cat-[a-z0-9-]+\.(webp|png|jpg|jpeg)$/i.test(nombre)) return "";
@@ -634,23 +650,9 @@ const fotoCategoria = (categoria) => {
   return `/media/categorias/${nombre}?v=${Math.floor(info.mtimeMs)}`;
 };
 
-const guardarFotoCategoria = (id, bytes) => {
-  const extension = extensionImagen(bytes);
-  if (!extension) return "";
-  const carpeta = path.join(DATOS_DIR, "categorias");
-  fs.mkdirSync(carpeta, { recursive: true, mode: 0o700 });
-  const nombre = `cat-${id}.${extension}`;
-  const destino = path.join(carpeta, nombre);
-  const temporal = destino + ".tmp";
-  fs.writeFileSync(temporal, bytes, { mode: 0o600 });
-  fs.renameSync(temporal, destino);
-  borrarFotoCategoria(id, nombre);
-  return nombre;
-};
-
-const borrarFotoCategoria = (id, conservar = "") => {
+const borrarFotoCategoria = (clave, conservar = "") => {
   for (const extension of ["webp", "png", "jpg", "jpeg"]) {
-    const nombre = `cat-${id}.${extension}`;
+    const nombre = `cat-${clave}.${extension}`;
     if (nombre === conservar) continue;
     try {
       fs.unlinkSync(path.join(DATOS_DIR, "categorias", nombre));
@@ -658,32 +660,135 @@ const borrarFotoCategoria = (id, conservar = "") => {
   }
 };
 
-const slugCategoria = (texto, lista) => {
-  const base =
-    String(texto)
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 30) || "categoria";
-  let id = base;
-  let n = 2;
-  while (lista.some((c) => c.id === id)) {
-    id = `${base.slice(0, 26)}-${n}`;
-    n += 1;
-  }
-  return id;
+const guardarFotoCategoria = (clave, bytes) => {
+  const extension = extensionImagen(bytes);
+  if (!extension) return "";
+  const carpeta = path.join(DATOS_DIR, "categorias");
+  fs.mkdirSync(carpeta, { recursive: true, mode: 0o700 });
+  const nombre = `cat-${clave}.${extension}`;
+  const destino = path.join(carpeta, nombre);
+  const temporal = destino + ".tmp";
+  fs.writeFileSync(temporal, bytes, { mode: 0o600 });
+  fs.renameSync(temporal, destino);
+  borrarFotoCategoria(clave, nombre);
+  return nombre;
 };
 
-const categoriasPublicas = () =>
-  listaCategorias().map((c) => ({
-    id: String(c.id || ""),
-    nombre: String(c.nombre || ""),
-    detalle: String(c.detalle || ""),
-    icono: String(c.icono || ""),
-    foto: fotoCategoria(c),
-  }));
+const categoriasPublicas = () => {
+  const cat = categoriasCatalogo();
+  if (!cat.length) {
+    return categoriasHeredadas().map((c) => ({
+      id: String(c.id || c.codigo || ""),
+      nombre: String(c.nombre || ""),
+      detalle: String(c.detalle || ""),
+      icono: String(c.icono || ""),
+      foto: fotoCategoria(c),
+    }));
+  }
+  return cat
+    .filter((c) => c.presente !== false && c.visible === true)
+    .map((c) => ({
+      id: String(c.codigo || ""),
+      nombre: String(c.nombre || ""),
+      detalle: String(c.detalle || ""),
+      icono: String(c.icono || ""),
+      foto: fotoCategoria(c),
+    }));
+};
+
+const productosPublicos = () => {
+  const visibles = new Set(categoriasPublicas().map((c) => c.id));
+  return productosCatalogo()
+    .filter((p) => visibles.has(String(p.categoria || "")))
+    .map((p) => ({
+      id: Number(p.id),
+      nombre: String(p.nombre || ""),
+      categoria: String(p.categoria || ""),
+      descripcion: String(p.descripcion || ""),
+      referencia: String(p.referencia || ""),
+      marca: String(p.marca || ""),
+      precio:
+        p.precio == null || p.precio === "" ? null : Number(p.precio),
+      icono: "paleta",
+      etiqueta: "",
+      imagen: "",
+    }))
+    .filter((p) => Number.isFinite(p.id) && p.nombre);
+};
+
+/* Guarda lo que llega del panel conservando foto y visibilidad por código. */
+const fusionarCatalogo = (remoto) => {
+  const anteriores = new Map(
+    categoriasCatalogo().map((c) => [String(c.codigo), c])
+  );
+  const porNombre = new Map(
+    [...anteriores.values()].map((c) => [
+      String(c.nombre || "").toLowerCase(),
+      c,
+    ])
+  );
+  for (const vieja of categoriasHeredadas()) {
+    const clave = String(vieja.id || vieja.codigo || "");
+    if (!clave || anteriores.has(clave)) continue;
+    const entrada = {
+      codigo: clave,
+      nombre: String(vieja.nombre || clave),
+      detalle: String(vieja.detalle || ""),
+      foto: String(vieja.foto || ""),
+      visible: vieja.visible !== false,
+      presente: false,
+      activo: true,
+      icono: String(vieja.icono || ""),
+    };
+    anteriores.set(clave, entrada);
+    porNombre.set(entrada.nombre.toLowerCase(), entrada);
+  }
+
+  const categorias = [];
+  const vistos = new Set();
+  for (const c of remoto.categorias) {
+    const codigo = String(c.codigo ?? "").trim();
+    if (!codigo) continue;
+    vistos.add(codigo);
+    const previa =
+      anteriores.get(codigo) ||
+      porNombre.get(String(c.nombre || "").toLowerCase());
+    categorias.push({
+      codigo,
+      nombre: String(c.nombre || codigo),
+      detalle: String(c.detalle || ""),
+      activo: c.activo !== 0 && c.activo !== false,
+      foto: previa ? String(previa.foto || "") : "",
+      visible: previa ? previa.visible === true : false,
+      presente: true,
+      icono: previa ? String(previa.icono || "") : "",
+    });
+  }
+  for (const [codigo, previa] of anteriores) {
+    if (vistos.has(codigo)) continue;
+    categorias.push({ ...previa, codigo, presente: false, visible: false });
+  }
+
+  const productos = (remoto.productos || [])
+    .map((p) => ({
+      id: Number(p.id),
+      referencia: String(p.codigo || p.codigo_a2 || ""),
+      nombre: String(p.descripcion || ""),
+      descripcion: String(p.descripcion || ""),
+      categoria: String(p.categoria || ""),
+      marca: String(p.marca || ""),
+      unidad: String(p.unidad || ""),
+      moneda: Number(p.moneda || 1),
+      precio: p.precio == null || p.precio === "" ? null : Number(p.precio),
+    }))
+    .filter((p) => Number.isFinite(p.id) && p.nombre);
+
+  datos.catalogo = {
+    sincronizado: new Date().toISOString(),
+    categorias,
+    productos,
+  };
+};
 
 /* ---------- vistas ---------- */
 
@@ -737,6 +842,12 @@ const pagina = (req, res, vistaNombre, { titulo, descripcion, activo, sesion }) 
     DESCRIPCION: descripcion,
     NAV: navHTML(activo),
     CONTENIDO: contenido,
+    PRODUCTOS_JSON:
+      vistaNombre === "inicio" || vistaNombre === "productos"
+        ? catalogoWeb()
+          ? JSON.stringify(productosPublicos()).replace(/</g, "\\u003c")
+          : "null"
+        : "null",
   });
   responder(req, res, 200, MIME[".html"], html, { "Cache-Control": "no-cache" });
 };
@@ -835,6 +946,41 @@ const guardarLogo = (logo) => {
   return true;
 };
 
+/* Trae categorías y productos del panel de Baruj con el mismo token. */
+const sincronizarCatalogo = async () => {
+  const panel = datos.panel || {};
+  if (!panel.url || !panel.token) throw new Error("panel_no");
+  const base = String(panel.url).replace(/\/+$/, "");
+  let respuesta;
+  try {
+    respuesta = await fetch(`${base}/api/web/catalogo`, {
+      headers: {
+        Authorization: `Bearer ${panel.token}`,
+        "User-Agent": UA,
+      },
+      signal: AbortSignal.timeout(30000),
+    });
+  } catch (_) {
+    throw new Error("conexion");
+  }
+  if (respuesta.status === 404) throw new Error("panel_viejo");
+  if (respuesta.status === 401) throw new Error("token");
+  if (!respuesta.ok) throw new Error("conexion");
+  let remoto;
+  try {
+    remoto = await respuesta.json();
+  } catch (_) {
+    throw new Error("panel");
+  }
+  if (!remoto || remoto.ok !== true) throw new Error("panel");
+  if (!Array.isArray(remoto.categorias) || !remoto.categorias.length) {
+    throw new Error("panel");
+  }
+  fusionarCatalogo(remoto);
+  guardarDatos();
+  return datos.catalogo;
+};
+
 /* ---------- estáticos ---------- */
 
 const servirArchivo = (req, res, absoluto) => {
@@ -911,6 +1057,9 @@ const ERRORES = {
   hero: "No hay una imagen guardada para ajustar.",
   categoria: "Escribe un nombre de al menos 2 letras.",
   foto: "La foto no es válida. Usa JPG, PNG o WebP.",
+  panel_viejo:
+    "El panel aún no tiene las categorías. Actualiza el agente y el panel.",
+  sincronizar: "No se pudo sincronizar. Revisa la conexión con el panel.",
 };
 
 const avisoError = (codigo) =>
@@ -929,9 +1078,9 @@ const AVISOS_OK = {
   hero: "Imagen del inicio publicada.",
   "hero-quitada": "Imagen quitada.",
   textos: "Textos guardados.",
-  categoria: "Categoría creada.",
-  "categoria-editada": "Categoría actualizada.",
-  "categoria-eliminada": "Categoría eliminada.",
+  catalogo: "Catálogo sincronizado desde el panel.",
+  foto: "Foto de la categoría actualizada.",
+  visible: "Visibilidad de la categoría actualizada.",
 };
 
 const avisoOk = (codigo) =>
@@ -1129,15 +1278,33 @@ const heroBloqueHTML = () => {
       </section>`;
 };
 
+const fechaCatalogo = () => {
+  const cat = catalogoWeb();
+  const iso = cat && cat.sincronizado ? String(cat.sincronizado) : "";
+  if (!iso) return "Todavía no se ha sincronizado";
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return iso;
+  return fecha.toLocaleString("es-CO", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+};
+
 const productosBloqueHTML = () => {
-  const lista = listaCategorias();
+  const lista = categoriasCatalogo().filter((c) => c.presente !== false);
+  const productos = productosCatalogo();
   const filas = lista.length
     ? lista
         .map((c) => {
-          const id = escapar(c.id);
+          const codigo = escapar(c.codigo);
           const nombre = escapar(c.nombre);
           const detalle = escapar(c.detalle || "");
+          const id = claveFoto(c.codigo);
           const foto = fotoCategoria(c);
+          const visible = c.visible === true;
+          const cuenta = productos.filter(
+            (p) => String(p.categoria || "") === String(c.codigo || "")
+          ).length;
           const miniatura = foto
             ? `<img class="admin__categoria-img" src="${foto}" alt="" width="88" height="88" loading="lazy" decoding="async">`
             : '<span class="admin__categoria-img admin__categoria-img--vacia">Sin foto</span>';
@@ -1145,78 +1312,71 @@ const productosBloqueHTML = () => {
             <div class="admin__categoria-media">${miniatura}</div>
             <div class="admin__categoria-datos">
               <strong>${nombre}</strong>
-              <span class="admin__sub">${detalle || "Sin frase"}</span>
+              <span class="admin__sub">
+                Código ${codigo} · ${cuenta} ${
+                  cuenta === 1 ? "producto" : "productos"
+                }${c.activo ? "" : " · Inactiva en A2"}
+              </span>
+              ${detalle ? `<span class="admin__sub">${detalle}</span>` : ""}
             </div>
             <div class="admin__categoria-acciones">
-              <details class="admin__clave">
-                <summary>Editar</summary>
-                <form class="admin__form" data-categoria-form data-modo="editar" data-id="${id}">
-                  <label for="cat-nombre-${id}">Nombre</label>
-                  <input id="cat-nombre-${id}" name="nombre" type="text"
-                         maxlength="40" required value="${nombre}">
-                  <label for="cat-detalle-${id}">Frase corta</label>
-                  <input id="cat-detalle-${id}" name="detalle" type="text"
-                         maxlength="70" value="${detalle}">
-                  <label for="cat-foto-${id}">Foto</label>
-                  <div class="admin__archivo-caja">
-                    <input id="cat-foto-${id}" type="file" data-foto
-                           accept="image/jpeg,image/png,image/webp"
-                           class="admin__archivo-input">
-                    <label class="boton boton--contorno boton--compacto"
-                           for="cat-foto-${id}">Elegir foto</label>
-                    <span class="admin__sub" data-foto-nombre>${
-                      foto ? "Foto actual" : "Ningún archivo"
-                    }</span>
-                  </div>
-                  <button class="boton boton--rosa boton--compacto" type="submit">
-                    Guardar cambios
-                  </button>
-                  <p class="admin__sub" data-categoria-estado role="status"></p>
-                </form>
-              </details>
-              <form method="post" action="/admin/categorias/eliminar"
-                    data-confirm="¿Eliminar la categoría ${nombre}?">
-                <input type="hidden" name="id" value="${id}">
-                <button class="boton boton--contorno boton--compacto" type="submit">
-                  Eliminar
-                </button>
+              <form class="admin__visible" method="post"
+                    action="/admin/categorias/visible">
+                <input type="hidden" name="codigo" value="${codigo}">
+                <label class="admin__switch">
+                  <input type="checkbox" name="visible" value="1"
+                         ${visible ? "checked" : ""} data-visible>
+                  <span class="admin__switch-pista" aria-hidden="true">
+                    <span class="admin__switch-bola"></span>
+                  </span>
+                  <span class="admin__switch-texto">${
+                    visible ? "Visible" : "Oculta"
+                  }</span>
+                </label>
+                <noscript>
+                  <button class="boton boton--contorno boton--compacto"
+                          type="submit">Aplicar</button>
+                </noscript>
+              </form>
+              <form class="admin__foto" data-categoria-foto data-codigo="${codigo}">
+                <input id="cat-foto-${id}" type="file" data-foto
+                       accept="image/jpeg,image/png,image/webp"
+                       class="admin__archivo-input">
+                <label class="boton boton--contorno boton--compacto"
+                       for="cat-foto-${id}">Poner foto</label>
+                <span class="admin__sub" data-foto-nombre>${
+                  foto ? "Foto actual" : "Sin foto"
+                }</span>
+                <p class="admin__sub" data-categoria-estado role="status"></p>
               </form>
             </div>
           </article>`;
         })
         .join("")
-    : '<p class="admin__sub">Todavía no hay categorías. Crea la primera arriba.</p>';
+    : '<p class="admin__sub">Aún no hay categorías sincronizadas. Usa «Sincronizar ahora».</p>';
 
   return `<section class="admin__bloque" aria-labelledby="productos-titulo">
         <h2 id="productos-titulo">Productos</h2>
         <p class="admin__texto">
-          Crea las categorías de la tienda y ponles una foto. Las imágenes se
-          reducen y optimizan solas antes de subirse para que la página cargue
-          rápido.
+          Las categorías y los productos vienen del A2. Aquí solo pones la foto
+          de cada categoría y decides cuáles se muestran en la tienda. Las
+          fotos se reducen y optimizan solas antes de subirse.
         </p>
 
-        <form class="admin__form" data-categoria-form data-modo="crear">
-          <fieldset class="admin__campo">
-            <legend>Nueva categoría</legend>
-            <label for="cat-nombre">Nombre</label>
-            <input id="cat-nombre" name="nombre" type="text" maxlength="40"
-                   required placeholder="Ej. Maquillaje">
-            <label for="cat-detalle">Frase corta</label>
-            <input id="cat-detalle" name="detalle" type="text" maxlength="70"
-                   placeholder="Ej. Resalta tu belleza">
-            <label for="cat-foto">Foto (opcional)</label>
-            <div class="admin__archivo-caja">
-              <input id="cat-foto" type="file" data-foto
-                     accept="image/jpeg,image/png,image/webp"
-                     class="admin__archivo-input">
-              <label class="boton boton--contorno boton--compacto"
-                     for="cat-foto">Elegir foto</label>
-              <span class="admin__sub" data-foto-nombre>Ningún archivo</span>
-            </div>
-            <button class="boton boton--rosa" type="submit">Crear categoría</button>
-            <p class="admin__sub" data-categoria-estado role="status"></p>
-          </fieldset>
-        </form>
+        <div class="admin__sync">
+          <p class="admin__sub">
+            <strong>Última sincronización:</strong> ${escapar(fechaCatalogo())}<br>
+            ${lista.length} ${lista.length === 1 ? "categoría" : "categorías"} ·
+            ${productos.length} ${
+              productos.length === 1 ? "producto" : "productos"
+            }
+          </p>
+          <form method="post" action="/admin/catalogo/sincronizar">
+            <button class="boton boton--contorno boton--compacto" type="submit">
+              Sincronizar ahora
+            </button>
+          </form>
+        </div>
 
         <div class="admin__categorias">${filas}</div>
       </section>`;
@@ -1618,6 +1778,9 @@ const manejar = async (req, res) => {
     if (resultado.color) datos.panel.color = resultado.color;
     guardarLogo(resultado.logo);
     guardarDatos();
+    try {
+      await sincronizarCatalogo();
+    } catch (_) {}
     redirigir(req, res, "/admin?ok=1&tab=configuracion");
     return;
   }
@@ -1708,127 +1871,84 @@ const manejar = async (req, res) => {
     return;
   }
 
-  // categorías de productos
+  // categorías y catálogo del panel
   const puedeCategorias =
     sesion && (sesion.rol === "admin" || sesion.rol === "super");
 
-  if (ruta === "/admin/categorias" && metodo === "POST") {
-    if (!puedeCategorias) {
-      responderJson(req, res, 401, { error: "sesion" });
-      return;
-    }
-    const nombre = String(url.searchParams.get("nombre") || "")
-      .trim()
-      .slice(0, 40);
-    const detalle = String(url.searchParams.get("detalle") || "")
-      .trim()
-      .slice(0, 70);
-    if (nombre.length < 2) {
-      responderJson(req, res, 400, { error: "categoria" });
-      return;
-    }
-    const lista = listaCategorias().slice();
-    if (
-      lista.some(
-        (c) => String(c.nombre || "").toLowerCase() === nombre.toLowerCase()
-      )
-    ) {
-      responderJson(req, res, 409, { error: "existe" });
-      return;
-    }
-    let bytes = Buffer.alloc(0);
-    try {
-      bytes = await leerBinario(req, MAX_CATEGORIA);
-    } catch (_) {
-      responderJson(req, res, 413, { error: "foto" });
-      return;
-    }
-    const id = slugCategoria(nombre, lista);
-    let foto = "";
-    if (bytes.length) {
-      if (!extensionImagen(bytes)) {
-        responderJson(req, res, 400, { error: "foto" });
-        return;
-      }
-      foto = guardarFotoCategoria(id, bytes);
-    }
-    lista.push({ id, nombre, detalle, foto });
-    datos.categorias = lista;
-    guardarDatos();
-    responderJson(req, res, 200, { ok: true, id });
-    return;
-  }
+  const categoriaPorCodigo = (codigo) =>
+    categoriasCatalogo().find((c) => String(c.codigo) === String(codigo));
 
-  if (ruta === "/admin/categorias/editar" && metodo === "POST") {
+  if (ruta === "/admin/categorias/visible" && metodo === "POST") {
     if (!puedeCategorias) {
-      responderJson(req, res, 401, { error: "sesion" });
-      return;
-    }
-    const id = String(url.searchParams.get("id") || "");
-    const lista = listaCategorias().slice();
-    const indice = lista.findIndex((c) => c.id === id);
-    if (indice < 0) {
-      responderJson(req, res, 404, { error: "categoria" });
-      return;
-    }
-    const nombre = String(url.searchParams.get("nombre") || "")
-      .trim()
-      .slice(0, 40);
-    const detalle = String(url.searchParams.get("detalle") || "")
-      .trim()
-      .slice(0, 70);
-    if (nombre.length < 2) {
-      responderJson(req, res, 400, { error: "categoria" });
-      return;
-    }
-    if (
-      lista.some(
-        (c) =>
-          c.id !== id &&
-          String(c.nombre || "").toLowerCase() === nombre.toLowerCase()
-      )
-    ) {
-      responderJson(req, res, 409, { error: "existe" });
-      return;
-    }
-    let bytes = Buffer.alloc(0);
-    try {
-      bytes = await leerBinario(req, MAX_CATEGORIA);
-    } catch (_) {
-      responderJson(req, res, 413, { error: "foto" });
-      return;
-    }
-    let foto = String(lista[indice].foto || "");
-    if (bytes.length) {
-      if (!extensionImagen(bytes)) {
-        responderJson(req, res, 400, { error: "foto" });
-        return;
-      }
-      foto = guardarFotoCategoria(id, bytes) || foto;
-    }
-    lista[indice] = { ...lista[indice], nombre, detalle, foto };
-    datos.categorias = lista;
-    guardarDatos();
-    responderJson(req, res, 200, { ok: true, id });
-    return;
-  }
-
-  if (ruta === "/admin/categorias/eliminar" && metodo === "POST") {
-    if (!sesion || (sesion.rol !== "admin" && sesion.rol !== "super")) {
       redirigir(req, res, "/entrar");
       return;
     }
     const campos = await formulario(req);
-    const id = String(campos.get("id") || "");
-    const lista = listaCategorias();
-    if (!lista.some((c) => c.id === id)) {
+    const codigo = String(campos.get("codigo") || "");
+    const visible =
+      campos.get("visible") === "1" ||
+      campos.get("visible") === "on" ||
+      campos.get("visible") === "true";
+    const categoria = categoriaPorCodigo(codigo);
+    if (!categoria) {
       redirigir(req, res, "/admin?error=categoria&tab=productos");
       return;
     }
-    datos.categorias = lista.filter((c) => c.id !== id);
-    borrarFotoCategoria(id);
+    categoria.visible = visible;
     guardarDatos();
-    redirigir(req, res, "/admin?ok=categoria-eliminada&tab=productos");
+    redirigir(req, res, "/admin?ok=visible&tab=productos");
+    return;
+  }
+
+  if (ruta === "/admin/categorias/foto" && metodo === "POST") {
+    if (!puedeCategorias) {
+      responderJson(req, res, 401, { error: "sesion" });
+      return;
+    }
+    const codigo = String(url.searchParams.get("codigo") || "");
+    const categoria = categoriaPorCodigo(codigo);
+    if (!categoria) {
+      responderJson(req, res, 404, { error: "categoria" });
+      return;
+    }
+    let bytes = Buffer.alloc(0);
+    try {
+      bytes = await leerBinario(req, MAX_CATEGORIA);
+    } catch (_) {
+      responderJson(req, res, 413, { error: "foto" });
+      return;
+    }
+    if (!bytes.length || !extensionImagen(bytes)) {
+      responderJson(req, res, 400, { error: "foto" });
+      return;
+    }
+    const nombre = guardarFotoCategoria(claveFoto(codigo), bytes);
+    if (!nombre) {
+      responderJson(req, res, 400, { error: "foto" });
+      return;
+    }
+    categoria.foto = nombre;
+    guardarDatos();
+    responderJson(req, res, 200, { ok: true });
+    return;
+  }
+
+  if (ruta === "/admin/catalogo/sincronizar" && metodo === "POST") {
+    if (!puedeCategorias) {
+      redirigir(req, res, "/entrar");
+      return;
+    }
+    try {
+      await sincronizarCatalogo();
+    } catch (e) {
+      const codigo = ["panel_no", "token", "conexion", "panel", "panel_viejo"]
+        .includes(e.message)
+        ? e.message
+        : "sincronizar";
+      redirigir(req, res, `/admin?error=${codigo}&tab=productos`);
+      return;
+    }
+    redirigir(req, res, "/admin?ok=catalogo&tab=productos");
     return;
   }
 
@@ -2084,6 +2204,14 @@ setInterval(() => {
     if (ahora > dato.hasta) intentos.delete(ip);
   }
 }, VENTANA).unref();
+
+// Espejo del catálogo: al arrancar y cada 30 minutos.
+setTimeout(() => {
+  sincronizarCatalogo().catch(() => {});
+}, 5000).unref();
+setInterval(() => {
+  sincronizarCatalogo().catch(() => {});
+}, 30 * 60 * 1000).unref();
 
 servidor.listen(PUERTO, () => {
   console.log(`Baruj Cosmetics en http://localhost:${PUERTO}`);

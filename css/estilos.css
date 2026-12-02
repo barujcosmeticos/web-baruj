@@ -661,6 +661,11 @@ button, input, select { font: inherit; color: inherit; }
   .categorias { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; }
 }
 
+/* fondo suave para categorías que vienen del A2 con otros códigos */
+:where(.categoria__media, .producto__media, .ficha__media) {
+  background: linear-gradient(150deg, #fbe3ec 0%, #f3c6d8 100%);
+}
+
 /* fondos por categoría (también para la ficha) */
 [data-cat="belleza"] { background: linear-gradient(150deg, #fbe3ec 0%, #f3c6d8 100%); }
 [data-cat="unas"] { background: linear-gradient(150deg, #fce8ef 0%, #efc3d5 100%); }

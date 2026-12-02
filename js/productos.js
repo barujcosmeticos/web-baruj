@@ -47,7 +47,7 @@ const CATEGORIAS = (() => {
   }
 })();
 
-const PRODUCTOS = [
+const PRODUCTOS_DEFECTO = [
   {
     id: 1,
     nombre: "Secador iónico 2200 W",
@@ -181,3 +181,16 @@ const PRODUCTOS = [
     imagen: null,
   },
 ];
+
+/* Productos que llegan del panel de Baruj. El servidor deja un arreglo en
+   #productos-datos cuando la web ya se sincronizó (aunque venga vacío), o
+   null si nunca se ha sincronizado: en ese caso se usan los de ejemplo. */
+const PRODUCTOS = (() => {
+  const nodo = document.getElementById("productos-datos");
+  if (!nodo) return PRODUCTOS_DEFECTO;
+  try {
+    const lista = JSON.parse(nodo.textContent);
+    if (Array.isArray(lista)) return lista;
+  } catch (_) {}
+  return PRODUCTOS_DEFECTO;
+})();
