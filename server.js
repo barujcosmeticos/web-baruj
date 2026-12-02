@@ -767,12 +767,30 @@ const minimoExistencia = () => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
+const productosOcultos = () =>
+  new Set(
+    (Array.isArray(datos.productosOcultos) ? datos.productosOcultos : []).map(
+      normalizarRef
+    )
+  );
+
+const productosDestacados = () =>
+  new Set(
+    (Array.isArray(datos.productosDestacados)
+      ? datos.productosDestacados
+      : []
+    ).map(normalizarRef)
+  );
+
 const productosPublicos = () => {
   const visibles = new Set(categoriasPublicas().map((c) => c.id));
   const minimo = minimoExistencia();
+  const ocultos = productosOcultos();
+  const destacados = productosDestacados();
   return productosCatalogo()
     .filter((p) => visibles.has(String(p.categoria || "")))
     .filter((p) => Number(p.existencia || 0) >= minimo)
+    .filter((p) => !ocultos.has(normalizarRef(p.referencia)))
     .map((p) => ({
       id: Number(p.id),
       nombre: String(p.nombre || ""),
@@ -785,6 +803,7 @@ const productosPublicos = () => {
       icono: "paleta",
       etiqueta: "",
       imagen: fotoProducto(p.referencia),
+      destacado: destacados.has(normalizarRef(p.referencia)),
     }))
     .filter((p) => Number.isFinite(p.id) && p.nombre);
 };
@@ -1161,6 +1180,7 @@ const AVISOS_OK = {
   textos: "Textos guardados.",
   catalogo: "Catálogo sincronizado desde el panel.",
   foto: "Foto de la categoría actualizada.",
+  "foto-quitada": "Foto de la categoría quitada.",
   visible: "Visibilidad de la categoría actualizada.",
   detalle: "Texto de la categoría actualizado.",
   minimo: "Existencia mínima actualizada.",
@@ -1377,14 +1397,26 @@ const productosBloqueHTML = () => {
   const lista = categoriasCatalogo().filter((c) => c.presente !== false);
   const productos = productosCatalogo();
   const minimo = minimoExistencia();
+  const ocultos = productosOcultos();
+  const destacados = productosDestacados();
   const refs = productos
     .filter((p) => p.referencia)
-    .map((p) => ({
-      r: String(p.referencia),
-      n: normalizarRef(p.referencia),
-      c: compactaRef(p.referencia),
-      f: fotosProductos.has(claveProducto(p.referencia)),
-    }));
+    .map((p) => {
+      const normal = normalizarRef(p.referencia);
+      const foto = fotoProducto(p.referencia);
+      return {
+        r: String(p.referencia),
+        n: normal,
+        c: compactaRef(p.referencia),
+        f: Boolean(foto),
+        img: foto,
+        t: String(p.nombre || ""),
+        cat: String(p.categoria || ""),
+        e: Number(p.existencia || 0),
+        o: ocultos.has(normal),
+        d: destacados.has(normal),
+      };
+    });
   const conFoto = refs.filter((r) => r.f).length;
   const refsJson = JSON.stringify(refs).replace(/</g, "\\u003c");
   const filas = lista.length
@@ -1465,6 +1497,18 @@ const productosBloqueHTML = () => {
                 }</span>
                 <p class="admin__sub" data-categoria-estado role="status"></p>
               </form>
+              ${
+                foto
+                  ? `<form method="post"
+                          action="/admin/categorias/foto/quitar"
+                          data-confirm="¿Quitar la foto de ${nombre}?">
+                       <input type="hidden" name="codigo" value="${codigo}">
+                       <button class="admin__enlace" type="submit">
+                         Quitar foto
+                       </button>
+                     </form>`
+                  : ""
+              }
             </div>
           </article>`;
         })
@@ -1513,6 +1557,24 @@ const productosBloqueHTML = () => {
         </form>
 
         <div class="admin__categorias">${filas}</div>
+
+        <div class="admin__productos">
+          <h3>Productos de la tienda</h3>
+          <p class="admin__texto">
+            Busca por nombre o referencia. Desde aquí puedes ocultar o mostrar
+            cada producto y marcar hasta <strong>10 destacados</strong> para el
+            inicio.
+          </p>
+          <div class="admin__buscar">
+            <input id="buscar-producto" type="search" autocomplete="off"
+                   placeholder="Buscar por nombre o referencia…">
+            <span class="admin__sub" data-productos-resumen></span>
+          </div>
+          <p class="admin__sub" data-productos-aviso role="status"></p>
+          <div class="admin__productos-lista" data-productos-lista>
+            <p class="admin__sub">Escribe al menos 2 letras para buscar.</p>
+          </div>
+        </div>
 
         <div class="admin__fotos-productos">
           <h3>Fotos de productos</h3>
@@ -2109,6 +2171,78 @@ const manejar = async (req, res) => {
       return;
     }
     responderJson(req, res, 200, { ok: true });
+    return;
+  }
+
+  if (ruta === "/admin/categorias/foto/quitar" && metodo === "POST") {
+    if (!puedeCategorias) {
+      redirigir(req, res, "/entrar");
+      return;
+    }
+    const campos = await formulario(req);
+    const codigo = String(campos.get("codigo") || "");
+    const categoria = categoriaPorCodigo(codigo);
+    if (!categoria) {
+      redirigir(req, res, "/admin?error=categoria&tab=productos");
+      return;
+    }
+    const archivo = String(categoria.foto || "");
+    if (/^cat-[a-z0-9-]+\.(webp|png|jpg|jpeg)$/i.test(archivo)) {
+      try {
+        fs.unlinkSync(path.join(DATOS_DIR, "categorias", archivo));
+      } catch (_) {}
+    }
+    borrarFotoCategoria(claveFoto(codigo));
+    categoria.foto = "";
+    guardarDatos();
+    redirigir(req, res, "/admin?ok=foto-quitada&tab=productos");
+    return;
+  }
+
+  if (ruta === "/admin/productos/estado" && metodo === "POST") {
+    if (!puedeCategorias) {
+      responderJson(req, res, 401, { error: "sesion" });
+      return;
+    }
+    const campos = await formulario(req);
+    const normal = normalizarRef(campos.get("referencia") || "");
+    const campo = String(campos.get("campo") || "");
+    const valor = campos.get("valor") === "1";
+    const existe = productosCatalogo().some(
+      (p) => normalizarRef(p.referencia) === normal
+    );
+    if (!existe) {
+      responderJson(req, res, 404, { error: "producto" });
+      return;
+    }
+    if (campo === "oculto") {
+      const ocultos = productosOcultos();
+      if (valor) ocultos.add(normal);
+      else ocultos.delete(normal);
+      datos.productosOcultos = [...ocultos];
+    } else if (campo === "destacado") {
+      const destacados = productosDestacados();
+      if (valor && !destacados.has(normal) && destacados.size >= 10) {
+        responderJson(req, res, 409, {
+          error: "maximo",
+          destacados: destacados.size,
+        });
+        return;
+      }
+      if (valor) destacados.add(normal);
+      else destacados.delete(normal);
+      datos.productosDestacados = [...destacados];
+    } else {
+      responderJson(req, res, 400, { error: "campo" });
+      return;
+    }
+    guardarDatos();
+    responderJson(req, res, 200, {
+      ok: true,
+      oculto: productosOcultos().has(normal),
+      destacado: productosDestacados().has(normal),
+      totalDestacados: productosDestacados().size,
+    });
     return;
   }
 

@@ -160,7 +160,12 @@
     const contenedor = $("#lista-productos");
     if (!contenedor) return;
     const destacados = Number(contenedor.dataset.destacados || 0);
-    const lista = destacados ? PRODUCTOS.slice(0, destacados) : filtrar();
+    const marcados = PRODUCTOS.filter((p) => p.destacado);
+    const lista = destacados
+      ? marcados.length
+        ? marcados.slice(0, 10)
+        : PRODUCTOS.slice(0, destacados)
+      : filtrar();
     const vacio = $("#vacio");
     const cuenta = $("#cuenta");
 

@@ -731,3 +731,102 @@
   background: var(--rosa);
   transition: width .2s ease;
 }
+
+/* ---------- productos de la tienda ---------- */
+
+.admin__productos {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--borde);
+}
+.admin__productos h3 {
+  font-family: var(--fuente-titulo);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.admin__buscar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  margin-top: 1rem;
+}
+.admin__buscar input {
+  flex: 1 1 260px;
+  min-height: 46px;
+  padding: .55rem .85rem;
+  border: 1px solid #e4ccd5;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+}
+.admin__buscar input:focus {
+  border-color: var(--rosa);
+  outline-color: var(--rosa);
+}
+.admin__productos-lista {
+  display: grid;
+  gap: .5rem;
+  margin-top: .9rem;
+}
+.admin__producto {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: .7rem;
+  padding: .6rem .7rem;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: #fff;
+}
+.admin__producto-media {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--rosa-tenue);
+  color: var(--tinta-suave);
+  font-size: .6rem;
+}
+.admin__producto-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.admin__producto-datos { display: grid; gap: .1rem; min-width: 0; }
+.admin__producto-datos strong {
+  overflow: hidden;
+  font-size: .9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin__producto-acciones {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.admin__chip-boton {
+  padding: .35rem .7rem;
+  border: 1px solid #e4ccd5;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--tinta-suave);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.admin__chip-boton.activo {
+  border-color: var(--rosa-suave);
+  background: var(--rosa-tenue);
+  color: var(--rosa-oscuro);
+}
+.admin__chip-boton[data-accion="destacado"].activo {
+  border-color: var(--oro);
+  background: #fff7e6;
+  color: var(--oro-texto);
+}
+.admin__chip-boton:disabled { opacity: .6; cursor: wait; }

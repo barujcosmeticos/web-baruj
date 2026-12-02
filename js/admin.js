@@ -208,6 +208,151 @@
       return null;
     };
 
+    /* buscador de productos: ocultar/mostrar y destacar */
+    const esc = (texto) =>
+      String(texto ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      }[c]));
+
+    const buscarProducto = document.getElementById("buscar-producto");
+    const listaProductos = document.querySelector("[data-productos-lista]");
+    const resumenProductos = document.querySelector("[data-productos-resumen]");
+    const avisoProductos = document.querySelector("[data-productos-aviso]");
+
+    const resumenCatalogo = () => {
+      if (!resumenProductos) return;
+      const ocultos = refs.filter((r) => r.o).length;
+      const destacados = refs.filter((r) => r.d).length;
+      resumenProductos.textContent =
+        `${refs.length - ocultos} visibles · ${ocultos} ocultos · ` +
+        `${destacados}/10 destacados`;
+    };
+    resumenCatalogo();
+
+    const pintarProductos = (filtro) => {
+      if (!listaProductos) return;
+      const q = String(filtro || "").trim().replace(/\s+/g, " ").toUpperCase();
+      if (q.length < 2) {
+        listaProductos.innerHTML =
+          '<p class="admin__sub">Escribe al menos 2 letras para buscar.</p>';
+        return;
+      }
+      const compacta = q.replace(/[^A-Z0-9]/g, "");
+      const encontrados = refs
+        .filter(
+          (r) =>
+            r.n.includes(q) ||
+            (compacta && r.c.includes(compacta)) ||
+            String(r.t || "").toUpperCase().includes(q)
+        )
+        .slice(0, 40);
+      if (!encontrados.length) {
+        listaProductos.innerHTML =
+          '<p class="admin__sub">No hay productos que coincidan.</p>';
+        return;
+      }
+      listaProductos.innerHTML = encontrados
+        .map(
+          (r) => `<article class="admin__producto" data-ref="${esc(r.r)}">
+            <div class="admin__producto-media">${
+              r.img
+                ? `<img src="${esc(r.img)}" alt="" loading="lazy">`
+                : "<span>Sin foto</span>"
+            }</div>
+            <div class="admin__producto-datos">
+              <strong>${esc(r.t || r.r)}</strong>
+              <span class="admin__sub">${esc(r.r)} · ${esc(
+                r.cat
+              )} · ${r.e} en existencia</span>
+            </div>
+            <div class="admin__producto-acciones">
+              <button type="button" class="admin__chip-boton${
+                r.o ? "" : " activo"
+              }" data-accion="oculto">${r.o ? "Oculto" : "Visible"}</button>
+              <button type="button" class="admin__chip-boton${
+                r.d ? " activo" : ""
+              }" data-accion="destacado">${
+                r.d ? "★ Destacado" : "☆ Destacar"
+              }</button>
+            </div>
+          </article>`
+        )
+        .join("");
+    };
+
+    if (listaProductos) {
+      listaProductos.addEventListener("click", async (evento) => {
+        const boton = evento.target.closest("button[data-accion]");
+        const fila = boton && boton.closest("[data-ref]");
+        if (!boton || !fila) return;
+        const ref = refs.find((r) => r.r === fila.dataset.ref);
+        if (!ref) return;
+        const accion = boton.dataset.accion;
+        const valor = accion === "oculto" ? !ref.o : !ref.d;
+        boton.disabled = true;
+        try {
+          const respuesta = await fetch("/admin/productos/estado", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams({
+              referencia: ref.r,
+              campo: accion,
+              valor: valor ? "1" : "0",
+            }),
+          });
+          const datos = await respuesta.json().catch(() => ({}));
+          if (respuesta.status === 401) {
+            window.location.href = "/entrar";
+            return;
+          }
+          if (respuesta.ok && datos.ok) {
+            ref.o = datos.oculto;
+            ref.d = datos.destacado;
+            if (avisoProductos) avisoProductos.textContent = "";
+            if (accion === "oculto") {
+              boton.classList.toggle("activo", !ref.o);
+              boton.textContent = ref.o ? "Oculto" : "Visible";
+            } else {
+              boton.classList.toggle("activo", ref.d);
+              boton.textContent = ref.d ? "★ Destacado" : "☆ Destacar";
+            }
+            resumenCatalogo();
+            return;
+          }
+          if (avisoProductos) {
+            avisoProductos.textContent =
+              datos.error === "maximo"
+                ? "Ya tienes 10 destacados. Quita uno antes de marcar otro."
+                : "No se pudo cambiar el producto.";
+          }
+        } catch (_) {
+          if (avisoProductos) {
+            avisoProductos.textContent =
+              "No se pudo conectar. Intenta de nuevo.";
+          }
+        } finally {
+          boton.disabled = false;
+        }
+      });
+    }
+
+    if (buscarProducto) {
+      let temporizador = null;
+      buscarProducto.addEventListener("input", () => {
+        clearTimeout(temporizador);
+        temporizador = setTimeout(
+          () => pintarProductos(buscarProducto.value),
+          150
+        );
+      });
+    }
+
     const entradasFotos = document.querySelectorAll("input[data-fotos-multi]");
     const estadoFotos = document.querySelector("[data-fotos-estado]");
     const progreso = document.querySelector("[data-progreso]");
