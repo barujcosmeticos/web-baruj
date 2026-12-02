@@ -987,7 +987,7 @@ const heroBloqueHTML = () => {
           </p>
 
           <fieldset class="admin__campo">
-            <legend>1. Título principal (H1)</legend>
+            <legend>1. Título principal</legend>
             <label for="texto-linea">Texto del título</label>
             <input id="texto-linea" name="linea" type="text" maxlength="120"
                    value="${escapar(t.linea)}">
@@ -999,7 +999,7 @@ const heroBloqueHTML = () => {
           </fieldset>
 
           <fieldset class="admin__campo">
-            <legend>2. Frase en script</legend>
+            <legend>2. Frase</legend>
             <label for="texto-scripto">Texto de la frase</label>
             <input id="texto-scripto" name="scripto" type="text" maxlength="160"
                    value="${escapar(t.scripto)}">
