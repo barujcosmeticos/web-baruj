@@ -107,6 +107,61 @@
     sesion: "Tu sesión venció. Vuelve a entrar.",
   };
 
+  const actualizarBotonesOrden = () => {
+    const filas = document.querySelectorAll(
+      ".admin__categorias > .admin__categoria"
+    );
+    filas.forEach((fila, indice) => {
+      const subir = fila.querySelector('[data-orden="subir"]');
+      const bajar = fila.querySelector('[data-orden="bajar"]');
+      if (subir) subir.disabled = indice === 0;
+      if (bajar) bajar.disabled = indice === filas.length - 1;
+    });
+  };
+
+  document.querySelectorAll("[data-orden]").forEach((boton) => {
+    boton.addEventListener("click", async () => {
+      const fila = boton.closest(".admin__categoria");
+      if (!fila) return;
+      const direccion = boton.dataset.orden;
+      const vecino =
+        direccion === "subir"
+          ? fila.previousElementSibling
+          : fila.nextElementSibling;
+      if (!vecino || !vecino.classList.contains("admin__categoria")) return;
+      boton.disabled = true;
+      try {
+        const respuesta = await fetch("/admin/categorias/orden?ajax=1", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            codigo: fila.dataset.codigo || "",
+            direccion,
+          }),
+        });
+        const datos = await respuesta.json().catch(() => ({}));
+        if (respuesta.status === 401) {
+          window.location.href = "/entrar";
+          return;
+        }
+        if (respuesta.ok && datos.ok) {
+          if (direccion === "subir") {
+            fila.parentNode.insertBefore(fila, vecino);
+          } else {
+            fila.parentNode.insertBefore(vecino, fila);
+          }
+          actualizarBotonesOrden();
+        }
+      } catch (_) {
+        /* sin recarga; se puede volver a intentar */
+      } finally {
+        actualizarBotonesOrden();
+      }
+    });
+  });
+
   document.querySelectorAll("form.admin__visible").forEach((form) => {
     const casilla = form.querySelector("input[data-visible]");
     const texto = form.querySelector(".admin__switch-texto");
@@ -882,6 +937,7 @@
   let arrastre = null;
   preview.addEventListener("pointerdown", (evento) => {
     if (!hayImagen()) return;
+    if (window.matchMedia("(max-width: 899px)").matches) return;
     const rect = preview.getBoundingClientRect();
     arrastre = {
       id: evento.pointerId,

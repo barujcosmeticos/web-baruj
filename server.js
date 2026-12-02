@@ -599,17 +599,29 @@ const navHTML = (activo) =>
       }>${texto}</a></li>`
   ).join("");
 
+const destinoCuenta = (sesion) =>
+  sesion && (sesion.rol === "admin" || sesion.rol === "super")
+    ? { href: "/admin", etiqueta: "Ir a la administración", titulo: "Admin" }
+    : sesion && sesion.rol === "vendedor"
+      ? { href: "/vendedor", etiqueta: "Ir a mi cuenta", titulo: "Mi cuenta" }
+      : { href: "/entrar", etiqueta: "Iniciar sesión", titulo: "Entrar" };
+
 const cuentaHTML = (sesion) => {
-  const destino =
-    sesion && (sesion.rol === "admin" || sesion.rol === "super")
-      ? { href: "/admin", etiqueta: "Ir a la administración", titulo: "Admin" }
-      : sesion && sesion.rol === "vendedor"
-        ? { href: "/vendedor", etiqueta: "Ir a mi cuenta", titulo: "Mi cuenta" }
-        : { href: "/entrar", etiqueta: "Iniciar sesión", titulo: "Entrar" };
+  const destino = destinoCuenta(sesion);
   return `<a class="cuenta" href="${destino.href}" aria-label="${destino.etiqueta}" title="${destino.titulo}">
       <svg class="icono" aria-hidden="true"><use href="#i-usuario"></use></svg>
       <span class="solo-lectores">${destino.titulo}</span>
     </a>`;
+};
+
+const cuentaMenuHTML = (sesion) => {
+  const destino = destinoCuenta(sesion);
+  return `<li class="menu__cuenta">
+      <a href="${destino.href}" aria-label="${destino.etiqueta}">
+        <svg class="icono" aria-hidden="true"><use href="#i-usuario"></use></svg>
+        <span>${destino.titulo}</span>
+      </a>
+    </li>`;
 };
 
 const anio = () => String(new Date().getFullYear());
@@ -622,6 +634,24 @@ const catalogoWeb = () =>
 const categoriasCatalogo = () => {
   const cat = catalogoWeb();
   return cat && Array.isArray(cat.categorias) ? cat.categorias : [];
+};
+
+const ordenCategorias = () =>
+  Array.isArray(datos.ordenCategorias)
+    ? datos.ordenCategorias.map(String)
+    : [];
+
+const categoriasOrdenadas = () => {
+  const lista = categoriasCatalogo();
+  const indices = new Map(
+    ordenCategorias().map((codigo, indice) => [codigo, indice])
+  );
+  return lista.slice().sort((a, b) => {
+    const ia = indices.has(String(a.codigo)) ? indices.get(String(a.codigo)) : Infinity;
+    const ib = indices.has(String(b.codigo)) ? indices.get(String(b.codigo)) : Infinity;
+    if (ia !== ib) return ia - ib;
+    return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es");
+  });
 };
 
 const productosCatalogo = () => {
@@ -749,7 +779,7 @@ const cargarFotosProductos = () => {
 };
 
 const categoriasPublicas = () => {
-  const cat = categoriasCatalogo();
+  const cat = categoriasOrdenadas();
   if (!cat.length) {
     return categoriasHeredadas().map((c) => ({
       id: String(c.id || c.codigo || ""),
@@ -915,6 +945,7 @@ const variablesBase = (req, sesion) => {
   return {
     NAV: navHTML(""),
     CUENTA: cuentaHTML(sesion),
+    CUENTA_MENU: cuentaMenuHTML(sesion),
     SIMBOLO: simbolo(),
     FAVICON: icono.href,
     FAVICON_TIPO: icono.tipo,
@@ -1193,6 +1224,7 @@ const AVISOS_OK = {
   visible: "Visibilidad de la categoría actualizada.",
   detalle: "Texto de la categoría actualizado.",
   minimo: "Existencia mínima actualizada.",
+  orden: "Orden de categorías actualizado.",
 };
 
 const avisoOk = (codigo) =>
@@ -1299,7 +1331,8 @@ const heroBloqueHTML = () => {
 
               <div class="collage collage--foto admin__collage" id="hero-preview" aria-hidden="true">
                 <img class="collage__foto" id="hero-img"${src}
-                     alt="" style="--escala:${escala};--x:${x}%;--y:${y}%"
+                     alt="" draggable="false"
+                     style="--escala:${escala};--x:${x}%;--y:${y}%"
                      data-escala="${escala}" data-x="${x}" data-y="${y}"${archivo ? "" : " hidden"}>
                 <span class="admin__sin-foto" id="hero-vacio"${archivo ? " hidden" : ""}>
                   Sube un PNG transparente para verlo aquí
@@ -1420,7 +1453,7 @@ const fechaCatalogo = () => {
 };
 
 const productosBloqueHTML = () => {
-  const lista = categoriasCatalogo().filter((c) => c.presente !== false);
+  const lista = categoriasOrdenadas().filter((c) => c.presente !== false);
   const productos = productosCatalogo();
   const minimo = minimoExistencia();
   const ocultos = productosOcultos();
@@ -1447,7 +1480,7 @@ const productosBloqueHTML = () => {
   const refsJson = JSON.stringify(refs).replace(/</g, "\\u003c");
   const filas = lista.length
     ? lista
-        .map((c) => {
+        .map((c, posicion) => {
           const codigo = escapar(c.codigo);
           const nombre = escapar(c.nombre);
           const detalle = escapar(c.detalle || "");
@@ -1460,7 +1493,7 @@ const productosBloqueHTML = () => {
           const miniatura = foto
             ? `<img class="admin__categoria-img" src="${foto}" alt="" width="88" height="88" loading="lazy" decoding="async">`
             : '<span class="admin__categoria-img admin__categoria-img--vacia">Sin foto</span>';
-          return `<article class="admin__categoria">
+          return `<article class="admin__categoria" data-codigo="${codigo}">
             <div class="admin__categoria-media">${miniatura}</div>
             <div class="admin__categoria-datos">
               <strong>${nombre}</strong>
@@ -1472,6 +1505,20 @@ const productosBloqueHTML = () => {
               ${detalle ? `<span class="admin__sub">${detalle}</span>` : ""}
             </div>
             <div class="admin__categoria-acciones">
+              <div class="admin__orden">
+                <button type="button" class="admin__orden-boton"
+                        data-orden="subir" aria-label="Subir ${nombre}"
+                        title="Subir" ${posicion === 0 ? "disabled" : ""}>
+                  ↑
+                </button>
+                <button type="button" class="admin__orden-boton"
+                        data-orden="bajar" aria-label="Bajar ${nombre}"
+                        title="Bajar" ${
+                          posicion === lista.length - 1 ? "disabled" : ""
+                        }>
+                  ↓
+                </button>
+              </div>
               <form class="admin__detalle" method="post"
                     action="/admin/categorias/detalle">
                 <label for="cat-detalle-${id}">Texto debajo del nombre</label>
@@ -2317,6 +2364,43 @@ const manejar = async (req, res) => {
       return;
     }
     redirigir(req, res, "/admin?ok=detalle&tab=productos");
+    return;
+  }
+
+  if (ruta === "/admin/categorias/orden" && metodo === "POST") {
+    if (!puedeCategorias) {
+      redirigir(req, res, "/entrar");
+      return;
+    }
+    const campos = await formulario(req);
+    const codigo = String(campos.get("codigo") || "");
+    const direccion = String(campos.get("direccion") || "");
+    const lista = categoriasOrdenadas().filter(
+      (c) => c.presente !== false
+    );
+    const indice = lista.findIndex(
+      (c) => String(c.codigo) === codigo
+    );
+    if (indice < 0) {
+      redirigir(req, res, "/admin?error=categoria&tab=productos");
+      return;
+    }
+    const destino = direccion === "subir" ? indice - 1 : indice + 1;
+    if (destino >= 0 && destino < lista.length) {
+      const cambiado = lista[indice];
+      lista[indice] = lista[destino];
+      lista[destino] = cambiado;
+    }
+    datos.ordenCategorias = lista.map((c) => String(c.codigo));
+    guardarDatos();
+    if (url.searchParams.get("ajax") === "1") {
+      responderJson(req, res, 200, {
+        ok: true,
+        orden: datos.ordenCategorias,
+      });
+      return;
+    }
+    redirigir(req, res, "/admin?ok=orden&tab=productos");
     return;
   }
 

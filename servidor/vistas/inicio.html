@@ -8,7 +8,8 @@
           <p class="hero__parrafo" style="font-family: {{HERO_FUENTE_PARRAFO}}">{{HERO_PARRAFO}}</p>
           <div class="hero__acciones">
             <a class="boton boton--rosa" href="/productos">Descubre Baruj</a>
-            <a class="boton boton--contorno" href="#categorias">Ver categorías</a>
+            <button class="boton boton--contorno" type="button"
+                    data-abrir-categorias>Ver categorías</button>
           </div>
         </div>
 
@@ -18,9 +19,21 @@
 
     <section class="seccion seccion--categorias" id="categorias">
       <div class="contenedor">
-        <div class="seccion__cabecera">
-          <h2>Explora por categoría</h2>
-          <p>{{TEXTO_CATEGORIAS}}</p>
+        <div class="seccion__cabecera seccion__cabecera--fila">
+          <div>
+            <h2>Explora por categoría</h2>
+            <p>{{TEXTO_CATEGORIAS}}</p>
+          </div>
+          <div class="categorias-flechas">
+            <button class="categorias-flecha" type="button" data-cat-prev
+                    aria-label="Ver categorías anteriores">
+              <svg class="icono" aria-hidden="true"><use href="#i-flecha"></use></svg>
+            </button>
+            <button class="categorias-flecha" type="button" data-cat-next
+                    aria-label="Ver más categorías">
+              <svg class="icono" aria-hidden="true"><use href="#i-flecha"></use></svg>
+            </button>
+          </div>
         </div>
         <div class="categorias" id="lista-categorias"></div>
       </div>

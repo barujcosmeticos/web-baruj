@@ -855,3 +855,37 @@
   gap: .5rem;
   margin-top: .7rem;
 }
+
+/* ---------- orden de categorías ---------- */
+
+.admin__orden {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+.admin__orden-boton {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #e4ccd5;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--rosa-oscuro);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.admin__orden-boton:hover:not(:disabled) {
+  border-color: var(--rosa);
+  background: var(--rosa-tenue);
+}
+.admin__orden-boton:disabled { opacity: .35; cursor: default; }
+
+/* En celular no se mueve ni se escala la imagen del hero desde el admin. */
+@media (max-width: 899px) {
+  .admin__hero-controles label[for="hero-escala"],
+  .admin__hero-controles #hero-escala,
+  .admin__hero-controles .admin__escala,
+  .admin__hero-controles #hero-reset { display: none; }
+}

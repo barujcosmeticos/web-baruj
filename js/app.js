@@ -110,6 +110,7 @@
     let ultimo = 0;
     let posicion = pista.scrollLeft;
     let ultimaAuto = 0;
+    let pausarHasta = 0;
     pista.addEventListener("scroll", () => {
       if (performance.now() - ultimaAuto > 120) {
         posicion = pista.scrollLeft;
@@ -121,7 +122,9 @@
       ultimo = ahora;
       const maximo = pista.scrollWidth - pista.clientWidth;
       const quieto =
-        pausa || document.documentElement.classList.contains("motion-off");
+        pausa ||
+        performance.now() < pausarHasta ||
+        document.documentElement.classList.contains("motion-off");
       if (!quieto && maximo > 4) {
         if (posicion >= maximo - 0.5) direccion = -1;
         else if (posicion <= 0.5) direccion = 1;
@@ -136,6 +139,63 @@
       }
       requestAnimationFrame(paso);
     };
+
+    // flechas para moverlo con el mouse en el PC
+    document
+      .querySelectorAll("[data-cat-prev], [data-cat-next]")
+      .forEach((boton) => {
+        boton.addEventListener("click", () => {
+          const salto = Math.max(
+            240,
+            Math.min(pista.clientWidth * 0.8, 640)
+          );
+          const sentido = boton.hasAttribute("data-cat-next") ? 1 : -1;
+          pausarHasta = performance.now() + 4000;
+          pista.scrollBy({ left: sentido * salto, behavior: "smooth" });
+        });
+      });
+
+    // arrastrar con el mouse
+    let arrastre = null;
+    let movido = false;
+    pista.addEventListener("dragstart", (evento) => evento.preventDefault());
+    pista.addEventListener("pointerdown", (evento) => {
+      if (evento.pointerType !== "mouse") return;
+      arrastre = { x: evento.clientX, izquierda: pista.scrollLeft };
+      movido = false;
+      pausarHasta = performance.now() + 4000;
+      pista.classList.add("arrastrando");
+      try {
+        pista.setPointerCapture(evento.pointerId);
+      } catch (_) {}
+    });
+    pista.addEventListener("pointermove", (evento) => {
+      if (!arrastre) return;
+      const dx = evento.clientX - arrastre.x;
+      if (Math.abs(dx) > 3) movido = true;
+      const maximo = pista.scrollWidth - pista.clientWidth;
+      posicion = Math.max(
+        0,
+        Math.min(maximo, arrastre.izquierda - dx)
+      );
+      pista.scrollLeft = posicion;
+    });
+    const soltarArrastre = () => {
+      arrastre = null;
+      pista.classList.remove("arrastrando");
+    };
+    pista.addEventListener("pointerup", soltarArrastre);
+    pista.addEventListener("pointercancel", soltarArrastre);
+    pista.addEventListener(
+      "click",
+      (evento) => {
+        if (!movido) return;
+        evento.preventDefault();
+        evento.stopPropagation();
+        movido = false;
+      },
+      true
+    );
     ["pointerenter", "focusin", "touchstart"].forEach((evento) =>
       pista.addEventListener(evento, () => {
         pausa = true;
@@ -147,6 +207,44 @@
       })
     );
     requestAnimationFrame(paso);
+  };
+
+  const prepararDialogoCategorias = () => {
+    const dialogo = document.getElementById("categorias-dialogo");
+    const lista = document.getElementById("categorias-dialogo-lista");
+    const abrir = document.querySelector("[data-abrir-categorias]");
+    if (!dialogo || !lista) return;
+    lista.innerHTML = CATEGORIAS.length
+      ? CATEGORIAS.map(
+          (c) => `<li>
+            <a href="/productos?categoria=${encodeURIComponent(c.id)}">
+              <span class="categorias-dialogo__media" data-cat="${escapar(
+                c.id
+              )}">${
+                c.foto
+                  ? `<img src="${escapar(c.foto)}" alt="" loading="lazy">`
+                  : icono(c.icono)
+              }</span>
+              <span class="categorias-dialogo__texto">
+                <strong>${escapar(c.nombre)}</strong>
+                ${c.detalle ? `<small>${escapar(c.detalle)}</small>` : ""}
+              </span>
+              ${icono("flecha")}
+            </a>
+          </li>`
+        ).join("")
+      : '<li class="categorias-dialogo__vacio">Todavía no hay categorías.</li>';
+    if (abrir) {
+      abrir.addEventListener("click", () => {
+        if (typeof dialogo.showModal === "function") dialogo.showModal();
+        else dialogo.setAttribute("open", "");
+      });
+    }
+    const cerrar = dialogo.querySelector("[data-cerrar-categorias]");
+    if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
+    dialogo.addEventListener("click", (evento) => {
+      if (evento.target === dialogo) dialogo.close();
+    });
   };
 
   const pintarChips = () => {
@@ -601,8 +699,35 @@
   }
 
   prepararEnlaces();
+  const prepararCinta = () => {
+    const grupos = [...document.querySelectorAll(".cinta__grupo")];
+    if (!grupos.length) return;
+    const originales = [...grupos[0].children];
+    if (!originales.length) return;
+    const llenar = (grupo) => {
+      let vueltas = 0;
+      while (
+        grupo.getBoundingClientRect().width < window.innerWidth * 1.05 &&
+        vueltas < 30
+      ) {
+        originales.forEach((item) =>
+          grupo.appendChild(item.cloneNode(true))
+        );
+        vueltas += 1;
+      }
+    };
+    grupos.forEach(llenar);
+    let temporizador = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(temporizador);
+      temporizador = setTimeout(() => grupos.forEach(llenar), 200);
+    });
+  };
+
   pintarCategorias();
   iniciarCarruselCategorias();
+  prepararDialogoCategorias();
+  prepararCinta();
   pintarChips();
   pintarProductos();
   inicializarEventos();
