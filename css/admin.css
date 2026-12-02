@@ -617,3 +617,46 @@
 }
 .admin__foto .admin__sub { margin: 0; }
 .admin__foto [data-categoria-estado] { flex: 1 1 100%; }
+
+.admin__detalle {
+  flex: 1 1 100%;
+  display: grid;
+  gap: .4rem;
+  margin: 0;
+}
+.admin__detalle label {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.admin__detalle-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.admin__detalle input {
+  flex: 1 1 220px;
+  min-height: 44px;
+  padding: .5rem .8rem;
+  border: 1px solid #e4ccd5;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-size: .95rem;
+}
+.admin__detalle input:focus {
+  border-color: var(--rosa);
+  outline-color: var(--rosa);
+}
+.admin__enlace {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rosa-oscuro);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}

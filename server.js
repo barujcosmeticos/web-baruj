@@ -753,10 +753,16 @@ const fusionarCatalogo = (remoto) => {
     const previa =
       anteriores.get(codigo) ||
       porNombre.get(String(c.nombre || "").toLowerCase());
+    const detalleA2 = String(c.detalle || "");
+    const detallePropio = previa ? previa.detallePropio === true : false;
     categorias.push({
       codigo,
       nombre: String(c.nombre || codigo),
-      detalle: String(c.detalle || ""),
+      detalle: detallePropio
+        ? String(previa.detalle || "")
+        : detalleA2,
+      detalleA2,
+      detallePropio,
       activo: c.activo !== 0 && c.activo !== false,
       foto: previa ? String(previa.foto || "") : "",
       visible: previa ? previa.visible === true : false,
@@ -1081,6 +1087,7 @@ const AVISOS_OK = {
   catalogo: "Catálogo sincronizado desde el panel.",
   foto: "Foto de la categoría actualizada.",
   visible: "Visibilidad de la categoría actualizada.",
+  detalle: "Texto de la categoría actualizado.",
 };
 
 const avisoOk = (codigo) =>
@@ -1320,6 +1327,28 @@ const productosBloqueHTML = () => {
               ${detalle ? `<span class="admin__sub">${detalle}</span>` : ""}
             </div>
             <div class="admin__categoria-acciones">
+              <form class="admin__detalle" method="post"
+                    action="/admin/categorias/detalle">
+                <label for="cat-detalle-${id}">Texto debajo del nombre</label>
+                <div class="admin__detalle-fila">
+                  <input id="cat-detalle-${id}" name="detalle" type="text"
+                         maxlength="80" value="${detalle}"
+                         placeholder="Ej. Skin care">
+                  <button class="boton boton--contorno boton--compacto"
+                          type="submit">Guardar texto</button>
+                </div>
+                ${
+                  c.detalleA2 && c.detalleA2 !== (c.detalle || "")
+                    ? `<p class="admin__sub">En A2 dice «${escapar(
+                        c.detalleA2
+                      )}».
+                         <button class="admin__enlace" type="submit"
+                                 name="usarA2" value="1">Usar el del A2</button>
+                       </p>`
+                    : ""
+                }
+                <input type="hidden" name="codigo" value="${codigo}">
+              </form>
               <form class="admin__visible" method="post"
                     action="/admin/categorias/visible">
                 <input type="hidden" name="codigo" value="${codigo}">
@@ -1877,6 +1906,32 @@ const manejar = async (req, res) => {
 
   const categoriaPorCodigo = (codigo) =>
     categoriasCatalogo().find((c) => String(c.codigo) === String(codigo));
+
+  if (ruta === "/admin/categorias/detalle" && metodo === "POST") {
+    if (!puedeCategorias) {
+      redirigir(req, res, "/entrar");
+      return;
+    }
+    const campos = await formulario(req);
+    const codigo = String(campos.get("codigo") || "");
+    const categoria = categoriaPorCodigo(codigo);
+    if (!categoria) {
+      redirigir(req, res, "/admin?error=categoria&tab=productos");
+      return;
+    }
+    if (campos.get("usarA2") === "1") {
+      categoria.detalle = String(categoria.detalleA2 || "");
+      categoria.detallePropio = false;
+    } else {
+      categoria.detalle = String(campos.get("detalle") || "")
+        .trim()
+        .slice(0, 80);
+      categoria.detallePropio = true;
+    }
+    guardarDatos();
+    redirigir(req, res, "/admin?ok=detalle&tab=productos");
+    return;
+  }
 
   if (ruta === "/admin/categorias/visible" && metodo === "POST") {
     if (!puedeCategorias) {
