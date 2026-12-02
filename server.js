@@ -86,6 +86,7 @@ const CATEGORIAS_DEFECTO = [
 ];
 
 const MAX_CATEGORIA = 8 * 1024 * 1024;
+const MAX_FOTO_PRODUCTO = 6 * 1024 * 1024;
 
 const FLOR = `<svg class="marca__flor" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
           <g fill="none" stroke="currentColor" stroke-width="1.2">
@@ -674,6 +675,71 @@ const guardarFotoCategoria = (clave, bytes) => {
   return nombre;
 };
 
+/* ---------- fotos de productos (por referencia de A2) ---------- */
+
+const fotosProductos = new Map();
+
+const normalizarRef = (ref) =>
+  String(ref ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+
+const compactaRef = (ref) => normalizarRef(ref).replace(/[^A-Z0-9]/g, "");
+
+const claveProducto = (ref) =>
+  crypto.createHash("sha1").update(normalizarRef(ref)).digest("hex").slice(0, 12);
+
+const fotoProducto = (ref) => {
+  const foto = fotosProductos.get(claveProducto(ref));
+  if (!foto) return "";
+  return `/media/productos/${foto.archivo}?v=${foto.v}`;
+};
+
+const borrarFotoProducto = (clave, conservar = "") => {
+  for (const extension of ["webp", "png", "jpg", "jpeg"]) {
+    const nombre = `pro-${clave}.${extension}`;
+    if (nombre === conservar) continue;
+    try {
+      fs.unlinkSync(path.join(DATOS_DIR, "productos", nombre));
+    } catch (_) {}
+  }
+};
+
+const guardarFotoProducto = (referencia, bytes) => {
+  const extension = extensionImagen(bytes);
+  if (!extension) return "";
+  const carpeta = path.join(DATOS_DIR, "productos");
+  fs.mkdirSync(carpeta, { recursive: true, mode: 0o700 });
+  const clave = claveProducto(referencia);
+  const nombre = `pro-${clave}.${extension}`;
+  const destino = path.join(carpeta, nombre);
+  const temporal = destino + ".tmp";
+  fs.writeFileSync(temporal, bytes, { mode: 0o600 });
+  fs.renameSync(temporal, destino);
+  borrarFotoProducto(clave, nombre);
+  const info = fs.statSync(destino);
+  fotosProductos.set(clave, { archivo: nombre, v: Math.floor(info.mtimeMs) });
+  return nombre;
+};
+
+const cargarFotosProductos = () => {
+  fotosProductos.clear();
+  let nombres = [];
+  try {
+    nombres = fs.readdirSync(path.join(DATOS_DIR, "productos"));
+  } catch (_) {
+    return;
+  }
+  for (const nombre of nombres) {
+    if (!/^pro-[a-f0-9]{12}\.(webp|png|jpg|jpeg)$/i.test(nombre)) continue;
+    try {
+      const info = fs.statSync(path.join(DATOS_DIR, "productos", nombre));
+      fotosProductos.set(nombre.slice(4, 16).toLowerCase(), {
+        archivo: nombre,
+        v: Math.floor(info.mtimeMs),
+      });
+    } catch (_) {}
+  }
+};
+
 const categoriasPublicas = () => {
   const cat = categoriasCatalogo();
   if (!cat.length) {
@@ -696,10 +762,17 @@ const categoriasPublicas = () => {
     }));
 };
 
+const minimoExistencia = () => {
+  const n = Number(datos.minimoExistencia);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
 const productosPublicos = () => {
   const visibles = new Set(categoriasPublicas().map((c) => c.id));
+  const minimo = minimoExistencia();
   return productosCatalogo()
     .filter((p) => visibles.has(String(p.categoria || "")))
+    .filter((p) => Number(p.existencia || 0) >= minimo)
     .map((p) => ({
       id: Number(p.id),
       nombre: String(p.nombre || ""),
@@ -711,7 +784,7 @@ const productosPublicos = () => {
         p.precio == null || p.precio === "" ? null : Number(p.precio),
       icono: "paleta",
       etiqueta: "",
-      imagen: "",
+      imagen: fotoProducto(p.referencia),
     }))
     .filter((p) => Number.isFinite(p.id) && p.nombre);
 };
@@ -786,6 +859,7 @@ const fusionarCatalogo = (remoto) => {
       unidad: String(p.unidad || ""),
       moneda: Number(p.moneda || 1),
       precio: p.precio == null || p.precio === "" ? null : Number(p.precio),
+      existencia: Number(p.existencia || 0),
     }))
     .filter((p) => Number.isFinite(p.id) && p.nombre);
 
@@ -1066,6 +1140,7 @@ const ERRORES = {
   panel_viejo:
     "El panel aún no tiene las categorías. Actualiza el agente y el panel.",
   sincronizar: "No se pudo sincronizar. Revisa la conexión con el panel.",
+  producto: "Esa referencia no está en el catálogo.",
 };
 
 const avisoError = (codigo) =>
@@ -1088,6 +1163,7 @@ const AVISOS_OK = {
   foto: "Foto de la categoría actualizada.",
   visible: "Visibilidad de la categoría actualizada.",
   detalle: "Texto de la categoría actualizado.",
+  minimo: "Existencia mínima actualizada.",
 };
 
 const avisoOk = (codigo) =>
@@ -1300,6 +1376,17 @@ const fechaCatalogo = () => {
 const productosBloqueHTML = () => {
   const lista = categoriasCatalogo().filter((c) => c.presente !== false);
   const productos = productosCatalogo();
+  const minimo = minimoExistencia();
+  const refs = productos
+    .filter((p) => p.referencia)
+    .map((p) => ({
+      r: String(p.referencia),
+      n: normalizarRef(p.referencia),
+      c: compactaRef(p.referencia),
+      f: fotosProductos.has(claveProducto(p.referencia)),
+    }));
+  const conFoto = refs.filter((r) => r.f).length;
+  const refsJson = JSON.stringify(refs).replace(/</g, "\\u003c");
   const filas = lista.length
     ? lista
         .map((c) => {
@@ -1387,9 +1474,10 @@ const productosBloqueHTML = () => {
   return `<section class="admin__bloque" aria-labelledby="productos-titulo">
         <h2 id="productos-titulo">Productos</h2>
         <p class="admin__texto">
-          Las categorías y los productos vienen del A2. Aquí solo pones la foto
-          de cada categoría y decides cuáles se muestran en la tienda. Las
-          fotos se reducen y optimizan solas antes de subirse.
+          Las categorías y los productos vienen del A2. Aquí pones las fotos de
+          las categorías y de los productos, eliges cuáles se muestran y desde
+          qué existencia. Las fotos se reducen y optimizan solas antes de
+          subirse.
         </p>
 
         <div class="admin__sync">
@@ -1407,7 +1495,61 @@ const productosBloqueHTML = () => {
           </form>
         </div>
 
+        <form class="admin__minimo" method="post"
+              action="/admin/catalogo/minimo">
+          <label for="minimo-existencia">
+            Mostrar productos con existencia mínima
+          </label>
+          <div class="admin__minimo-fila">
+            <input id="minimo-existencia" name="minimo" type="number"
+                   min="0" max="99999" step="1" value="${minimo}">
+            <button class="boton boton--contorno boton--compacto"
+                    type="submit">Guardar</button>
+          </div>
+          <p class="admin__sub">
+            Con 5 se muestran los productos que tengan 5 o más en existencia.
+            Con 0 se muestran todos.
+          </p>
+        </form>
+
         <div class="admin__categorias">${filas}</div>
+
+        <div class="admin__fotos-productos">
+          <h3>Fotos de productos</h3>
+          <p class="admin__texto">
+            Sube las fotos nombradas con la referencia del producto
+            (ejemplo: A001.jpg o A001.png). Se reducen y optimizan solas, y se
+            enlazan por el código. Hay ${conFoto} de ${refs.length} con foto.
+          </p>
+
+          <fieldset class="admin__campo">
+            <legend>Subir fotos</legend>
+            <label for="fotos-archivos">Archivos</label>
+            <input id="fotos-archivos" type="file" multiple
+                   accept="image/jpeg,image/png,image/webp" data-fotos-multi>
+
+            <label for="fotos-carpeta">O una carpeta completa</label>
+            <input id="fotos-carpeta" type="file" multiple
+                   webkitdirectory directory
+                   accept="image/jpeg,image/png,image/webp" data-fotos-multi>
+
+            <label class="admin__check">
+              <input type="checkbox" data-reemplazar-fotos>
+              Reemplazar las que ya tengan foto
+            </label>
+
+            <div class="admin__progreso" data-progreso hidden>
+              <span class="admin__progreso-barra" data-progreso-barra></span>
+            </div>
+            <p class="admin__sub" data-fotos-estado role="status"></p>
+            <p class="admin__sub" data-fotos-sin hidden></p>
+            <button class="admin__enlace" type="button"
+                    data-fotos-descargar hidden>Descargar nombres sin coincidencia</button>
+          </fieldset>
+
+          <script type="application/json"
+                  id="productos-refs">${refsJson}</script>
+        </div>
       </section>`;
 };
 
@@ -1526,6 +1668,20 @@ const manejar = async (req, res) => {
 
   if (ruta === "/health") {
     responder(req, res, 200, "text/plain; charset=utf-8", "ok");
+    return;
+  }
+
+  if (ruta.startsWith("/media/productos/")) {
+    if (metodo !== "GET" && metodo !== "HEAD") {
+      responder(req, res, 405, "text/plain; charset=utf-8", "Método no permitido");
+      return;
+    }
+    const nombre = ruta.slice("/media/productos/".length);
+    if (!/^pro-[a-f0-9]{12}\.(webp|png|jpg|jpeg)$/i.test(nombre)) {
+      responder(req, res, 404, "text/plain; charset=utf-8", "No encontrado");
+      return;
+    }
+    servirArchivo(req, res, path.join(DATOS_DIR, "productos", nombre));
     return;
   }
 
@@ -1907,6 +2063,55 @@ const manejar = async (req, res) => {
   const categoriaPorCodigo = (codigo) =>
     categoriasCatalogo().find((c) => String(c.codigo) === String(codigo));
 
+  if (ruta === "/admin/catalogo/minimo" && metodo === "POST") {
+    if (!puedeCategorias) {
+      redirigir(req, res, "/entrar");
+      return;
+    }
+    const campos = await formulario(req);
+    const valor = Number(String(campos.get("minimo") || "").replace(",", "."));
+    datos.minimoExistencia = Number.isFinite(valor)
+      ? Math.max(0, Math.min(99999, Math.floor(valor)))
+      : 0;
+    guardarDatos();
+    redirigir(req, res, "/admin?ok=minimo&tab=productos");
+    return;
+  }
+
+  if (ruta === "/admin/productos/foto" && metodo === "POST") {
+    if (!puedeCategorias) {
+      responderJson(req, res, 401, { error: "sesion" });
+      return;
+    }
+    const referencia = String(url.searchParams.get("referencia") || "");
+    const buscada = normalizarRef(referencia);
+    const producto = productosCatalogo().find(
+      (p) => normalizarRef(p.referencia) === buscada
+    );
+    if (!producto) {
+      responderJson(req, res, 404, { error: "producto" });
+      return;
+    }
+    let bytes = Buffer.alloc(0);
+    try {
+      bytes = await leerBinario(req, MAX_FOTO_PRODUCTO);
+    } catch (_) {
+      responderJson(req, res, 413, { error: "foto" });
+      return;
+    }
+    if (!bytes.length || !extensionImagen(bytes)) {
+      responderJson(req, res, 400, { error: "foto" });
+      return;
+    }
+    const nombre = guardarFotoProducto(producto.referencia, bytes);
+    if (!nombre) {
+      responderJson(req, res, 400, { error: "foto" });
+      return;
+    }
+    responderJson(req, res, 200, { ok: true });
+    return;
+  }
+
   if (ruta === "/admin/categorias/detalle" && metodo === "POST") {
     if (!puedeCategorias) {
       redirigir(req, res, "/entrar");
@@ -2242,6 +2447,7 @@ const manejar = async (req, res) => {
 /* ---------- arranque ---------- */
 
 cargarDatos();
+cargarFotosProductos();
 
 const servidor = http.createServer((req, res) => {
   manejar(req, res).catch(() => {

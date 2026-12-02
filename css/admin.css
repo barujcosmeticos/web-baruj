@@ -660,3 +660,74 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ---------- existencia mínima y fotos de productos ---------- */
+
+.admin__minimo {
+  display: grid;
+  gap: .45rem;
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: #fff;
+}
+.admin__minimo label {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.admin__minimo-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.admin__minimo input {
+  flex: 0 1 130px;
+  min-height: 44px;
+  padding: .5rem .8rem;
+  border: 1px solid #e4ccd5;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+}
+.admin__minimo input:focus {
+  border-color: var(--rosa);
+  outline-color: var(--rosa);
+}
+
+.admin__fotos-productos {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--borde);
+}
+.admin__fotos-productos h3 {
+  font-family: var(--fuente-titulo);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.admin__fotos-productos .admin__campo { margin-top: 1rem; }
+.admin__fotos-productos input[type="file"] { font-size: .9rem; }
+.admin__check {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .3rem;
+  font-size: .85rem;
+  color: var(--tinta-suave);
+}
+.admin__check input { width: 18px; height: 18px; accent-color: var(--rosa); }
+.admin__progreso {
+  height: 10px;
+  border-radius: 999px;
+  background: #f3e3e8;
+  overflow: hidden;
+}
+.admin__progreso-barra {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--rosa);
+  transition: width .2s ease;
+}

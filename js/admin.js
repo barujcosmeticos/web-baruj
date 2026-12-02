@@ -67,6 +67,22 @@
     );
   };
 
+  /* Productos: limita el lado mayor a 900 px conservando la proporción. */
+  const optimizarProducto = async (file) => {
+    const imagen = await cargarImagen(file);
+    const ancho = imagen.width || imagen.naturalWidth;
+    const alto = imagen.height || imagen.naturalHeight;
+    const escala = Math.min(1, 900 / Math.max(ancho, alto));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.max(1, Math.round(ancho * escala));
+    lienzo.height = Math.max(1, Math.round(alto * escala));
+    dibujar(imagen, lienzo, 0, 0, ancho, alto);
+    return (
+      (await aBlob(lienzo, "image/webp", 0.82)) ||
+      (await aBlob(lienzo, "image/jpeg", 0.85))
+    );
+  };
+
   /* Hero: mantiene la transparencia y limita el lado mayor a 1600 px. */
   const optimizarHero = async (file) => {
     const imagen = await cargarImagen(file);
@@ -153,6 +169,186 @@
       }
     });
   });
+
+  /* ---------- fotos de productos ---------- */
+
+  const nodoRefs = document.getElementById("productos-refs");
+  if (nodoRefs) {
+    let refs = [];
+    try {
+      refs = JSON.parse(nodoRefs.textContent) || [];
+    } catch (_) {
+      refs = [];
+    }
+
+    const exactas = new Map();
+    const compactas = new Map();
+    const ambiguas = new Set();
+    for (const ref of refs) {
+      if (!ref || !ref.r) continue;
+      exactas.set(ref.n, ref);
+      if (ref.c) {
+        if (compactas.has(ref.c) && compactas.get(ref.c).r !== ref.r) {
+          ambiguas.add(ref.c);
+        } else {
+          compactas.set(ref.c, ref);
+        }
+      }
+    }
+    for (const clave of ambiguas) compactas.delete(clave);
+
+    const buscarRef = (nombreArchivo) => {
+      const base = String(nombreArchivo || "")
+        .replace(/\.[^.]+$/, "")
+        .trim();
+      const normal = base.replace(/\s+/g, " ").toUpperCase();
+      if (exactas.has(normal)) return exactas.get(normal);
+      const compacta = normal.replace(/[^A-Z0-9]/g, "");
+      if (compacta && compactas.has(compacta)) return compactas.get(compacta);
+      return null;
+    };
+
+    const entradasFotos = document.querySelectorAll("input[data-fotos-multi]");
+    const estadoFotos = document.querySelector("[data-fotos-estado]");
+    const progreso = document.querySelector("[data-progreso]");
+    const barraProgreso = document.querySelector("[data-progreso-barra]");
+    const sinNodo = document.querySelector("[data-fotos-sin]");
+    const descargarSin = document.querySelector("[data-fotos-descargar]");
+    const reemplazarFotos = document.querySelector("[data-reemplazar-fotos]");
+    let archivosSin = [];
+
+    const mensajeFotos = (texto) => {
+      if (estadoFotos) estadoFotos.textContent = texto || "";
+    };
+
+    const pintarProgreso = (hechos, total) => {
+      if (progreso) progreso.hidden = total === 0;
+      if (barraProgreso) {
+        barraProgreso.style.width = total
+          ? `${Math.round((hechos / total) * 100)}%`
+          : "0%";
+      }
+    };
+
+    const subirFotoProducto = async (archivo) => {
+      const ref = buscarRef(archivo.name);
+      if (!ref) {
+        archivosSin.push(archivo.name);
+        return "sin";
+      }
+      if (ref.f && !(reemplazarFotos && reemplazarFotos.checked)) {
+        return "salto";
+      }
+      const blob = await optimizarProducto(archivo);
+      if (!blob) return "error";
+      const respuesta = await fetch(
+        `/admin/productos/foto?referencia=${encodeURIComponent(ref.r)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": blob.type || "image/webp" },
+          body: blob,
+        }
+      );
+      if (respuesta.status === 401) {
+        window.location.href = "/entrar";
+        throw new Error("sesion");
+      }
+      const datos = await respuesta.json().catch(() => ({}));
+      if (respuesta.ok && datos.ok) {
+        ref.f = true;
+        return "ok";
+      }
+      return "error";
+    };
+
+    const procesarFotos = async (lista) => {
+      const archivos = [...lista].filter((f) =>
+        /^image\/(png|jpeg|webp)$/.test(f.type)
+      );
+      if (!archivos.length) {
+        mensajeFotos("No hay imágenes JPG, PNG o WebP en la selección.");
+        return;
+      }
+      const total = archivos.length;
+      const cola = archivos.slice();
+      archivosSin = [];
+      let hechos = 0;
+      let subidas = 0;
+      let saltadas = 0;
+      let errores = 0;
+      for (const entrada of entradasFotos) entrada.disabled = true;
+      pintarProgreso(0, total);
+      mensajeFotos(`Procesando 0 de ${total}…`);
+
+      const trabajador = async () => {
+        while (cola.length) {
+          const archivo = cola.shift();
+          let resultado = "error";
+          try {
+            resultado = await subirFotoProducto(archivo);
+          } catch (e) {
+            if (e.message === "sesion") return;
+          }
+          hechos += 1;
+          if (resultado === "ok") subidas += 1;
+          else if (resultado === "salto") saltadas += 1;
+          else if (resultado !== "sin") errores += 1;
+          pintarProgreso(hechos, total);
+          mensajeFotos(
+            `Procesando ${hechos} de ${total}: ${subidas} subidas, ` +
+              `${saltadas} ya tenían, ${errores} con error.`
+          );
+        }
+      };
+
+      await Promise.all([trabajador(), trabajador(), trabajador()]);
+
+      for (const entrada of entradasFotos) {
+        entrada.disabled = false;
+        entrada.value = "";
+      }
+      mensajeFotos(
+        `Listo: ${subidas} fotos subidas, ${saltadas} se saltaron por ya ` +
+          `tener foto, ${archivosSin.length} sin coincidencia, ` +
+          `${errores} con error.`
+      );
+      if (archivosSin.length) {
+        if (sinNodo) {
+          sinNodo.hidden = false;
+          sinNodo.textContent =
+            `Sin coincidencia (${archivosSin.length}): ` +
+            archivosSin.slice(0, 40).join(", ") +
+            (archivosSin.length > 40 ? "…" : "");
+        }
+        if (descargarSin) descargarSin.hidden = false;
+      }
+    };
+
+    entradasFotos.forEach((entrada) => {
+      entrada.addEventListener("change", () => {
+        if (entrada.files && entrada.files.length) {
+          procesarFotos(entrada.files);
+        }
+      });
+    });
+
+    if (descargarSin) {
+      descargarSin.addEventListener("click", () => {
+        const url = URL.createObjectURL(
+          new Blob([archivosSin.join("\n")], {
+            type: "text/plain;charset=utf-8",
+          })
+        );
+        const enlace = document.createElement("a");
+        enlace.href = url;
+        enlace.download = "fotos-sin-coincidencia.txt";
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      });
+    }
+  }
 
   const img = document.getElementById("hero-img");
   const vacio = document.getElementById("hero-vacio");
