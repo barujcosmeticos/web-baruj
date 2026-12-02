@@ -981,32 +981,46 @@ const heroBloqueHTML = () => {
 
         <form class="admin__form admin__textos" method="post" action="/admin/textos/hero">
           <h3>Textos del inicio</h3>
-          <label for="texto-linea">Título principal (H1)</label>
-          <input id="texto-linea" name="linea" type="text" maxlength="120"
-                 value="${escapar(t.linea)}">
-          <label for="fuente-linea">Tipografía del título</label>
-          <select id="fuente-linea" name="fuente_linea">${opcionesFuente(
-            "titulo",
-            t.fuente_linea
-          )}</select>
+          <p class="admin__sub">
+            Cada bloque es un texto distinto del inicio. Escribe el texto y
+            elige su tipografía; el color se mantiene.
+          </p>
 
-          <label for="texto-scripto">Frase en script</label>
-          <input id="texto-scripto" name="scripto" type="text" maxlength="160"
-                 value="${escapar(t.scripto)}">
-          <label for="fuente-scripto">Tipografía de la frase</label>
-          <select id="fuente-scripto" name="fuente_scripto">${opcionesFuente(
-            "script",
-            t.fuente_scripto
-          )}</select>
+          <fieldset class="admin__campo">
+            <legend>1. Título principal (H1)</legend>
+            <label for="texto-linea">Texto del título</label>
+            <input id="texto-linea" name="linea" type="text" maxlength="120"
+                   value="${escapar(t.linea)}">
+            <label for="fuente-linea">Tipografía</label>
+            <select id="fuente-linea" name="fuente_linea">${opcionesFuente(
+              "titulo",
+              t.fuente_linea
+            )}</select>
+          </fieldset>
 
-          <label for="texto-parrafo">Párrafo</label>
-          <textarea id="texto-parrafo" name="parrafo" rows="4"
-                    maxlength="600">${escapar(t.parrafo)}</textarea>
-          <label for="fuente-parrafo">Tipografía del párrafo</label>
-          <select id="fuente-parrafo" name="fuente_parrafo">${opcionesFuente(
-            "parrafo",
-            t.fuente_parrafo
-          )}</select>
+          <fieldset class="admin__campo">
+            <legend>2. Frase en script</legend>
+            <label for="texto-scripto">Texto de la frase</label>
+            <input id="texto-scripto" name="scripto" type="text" maxlength="160"
+                   value="${escapar(t.scripto)}">
+            <label for="fuente-scripto">Tipografía</label>
+            <select id="fuente-scripto" name="fuente_scripto">${opcionesFuente(
+              "script",
+              t.fuente_scripto
+            )}</select>
+          </fieldset>
+
+          <fieldset class="admin__campo">
+            <legend>3. Párrafo</legend>
+            <label for="texto-parrafo">Texto del párrafo</label>
+            <textarea id="texto-parrafo" name="parrafo" rows="4"
+                      maxlength="600">${escapar(t.parrafo)}</textarea>
+            <label for="fuente-parrafo">Tipografía</label>
+            <select id="fuente-parrafo" name="fuente_parrafo">${opcionesFuente(
+              "parrafo",
+              t.fuente_parrafo
+            )}</select>
+          </fieldset>
 
           <p class="admin__sub">
             Puedes cambiar el texto y la tipografía; el color se mantiene.

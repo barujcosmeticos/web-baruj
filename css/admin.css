@@ -329,6 +329,29 @@
   font-size: 1.2rem;
   font-weight: 600;
 }
+.admin__textos > .admin__sub {
+  margin-top: -.1rem;
+}
+
+.admin__campo {
+  display: grid;
+  gap: .45rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem 1.1rem 1.15rem;
+  border: 1px solid #ecd4dc;
+  border-radius: 14px;
+  background: #fffaf9;
+}
+.admin__campo legend {
+  padding: 0 .5rem;
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--rosa-oscuro);
+}
+.admin__campo label:not(:first-of-type) {
+  margin-top: .35rem;
+}
 
 .admin__color-fila {
   display: flex;
