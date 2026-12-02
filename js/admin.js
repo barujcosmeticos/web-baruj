@@ -111,11 +111,106 @@
     const casilla = form.querySelector("input[data-visible]");
     const texto = form.querySelector(".admin__switch-texto");
     if (!casilla) return;
-    casilla.addEventListener("change", () => {
+    const pintar = () => {
       if (texto) texto.textContent = casilla.checked ? "Visible" : "Oculta";
-      form.submit();
+    };
+    casilla.addEventListener("change", async () => {
+      const marcado = casilla.checked;
+      pintar();
+      casilla.disabled = true;
+      try {
+        const respuesta = await fetch(`${form.action}?ajax=1`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams(new FormData(form)),
+        });
+        const datos = await respuesta.json().catch(() => ({}));
+        if (respuesta.status === 401) {
+          window.location.href = "/entrar";
+          return;
+        }
+        if (!(respuesta.ok && datos.ok)) {
+          casilla.checked = !marcado;
+          pintar();
+        }
+      } catch (_) {
+        casilla.checked = !marcado;
+        pintar();
+      } finally {
+        casilla.disabled = false;
+      }
     });
   });
+
+  document.querySelectorAll("form.admin__detalle").forEach((form) => {
+    form.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const campo = form.querySelector('input[name="detalle"]');
+      const anterior = campo ? campo.value : "";
+      const cuerpo = new URLSearchParams(new FormData(form));
+      if (evento.submitter && evento.submitter.name) {
+        cuerpo.set(evento.submitter.name, evento.submitter.value);
+      }
+      const boton = evento.submitter;
+      if (boton) boton.disabled = true;
+      try {
+        const respuesta = await fetch(`${form.action}?ajax=1`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: cuerpo,
+        });
+        const datos = await respuesta.json().catch(() => ({}));
+        if (respuesta.status === 401) {
+          window.location.href = "/entrar";
+          return;
+        }
+        if (respuesta.ok && datos.ok) {
+          if (campo) campo.value = datos.detalle || "";
+          return;
+        }
+        if (campo) campo.value = anterior;
+      } catch (_) {
+        if (campo) campo.value = anterior;
+      } finally {
+        if (boton) boton.disabled = false;
+      }
+    });
+  });
+
+  const formMinimo = document.querySelector("form.admin__minimo");
+  if (formMinimo) {
+    formMinimo.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const campo = formMinimo.querySelector('input[name="minimo"]');
+      const boton = formMinimo.querySelector('button[type="submit"]');
+      if (boton) boton.disabled = true;
+      try {
+        const respuesta = await fetch(`${formMinimo.action}?ajax=1`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams(new FormData(formMinimo)),
+        });
+        const datos = await respuesta.json().catch(() => ({}));
+        if (respuesta.status === 401) {
+          window.location.href = "/entrar";
+          return;
+        }
+        if (respuesta.ok && datos.ok && campo) {
+          campo.value = String(datos.minimo);
+        }
+      } catch (_) {
+        /* sin recarga; se puede volver a intentar */
+      } finally {
+        if (boton) boton.disabled = false;
+      }
+    });
+  }
 
   document.querySelectorAll("form[data-categoria-foto]").forEach((form) => {
     const entradaFoto = form.querySelector("input[data-foto]");
@@ -159,7 +254,20 @@
           return;
         }
         if (respuesta.ok && datos.ok) {
-          window.location.href = "/admin?ok=foto&tab=productos";
+          const articulo = form.closest(".admin__categoria");
+          const media =
+            articulo && articulo.querySelector(".admin__categoria-media");
+          if (media) {
+            media.innerHTML =
+              `<img class="admin__categoria-img" src="${datos.foto}" ` +
+              'alt="" width="88" height="88" loading="lazy" decoding="async">';
+          }
+          if (nombreFoto) nombreFoto.textContent = "Foto actual";
+          const quitar =
+            articulo && articulo.querySelector("form[data-categoria-quitar]");
+          if (quitar) quitar.hidden = false;
+          mensaje("Foto actualizada.");
+          entradaFoto.value = "";
           return;
         }
         mensaje(
@@ -169,6 +277,47 @@
       } catch (_) {
         mensaje("No se pudo conectar. Intenta de nuevo.");
         entradaFoto.value = "";
+      }
+    });
+  });
+
+  document.querySelectorAll("form[data-categoria-quitar]").forEach((form) => {
+    form.addEventListener("submit", async (evento) => {
+      if (evento.defaultPrevented) return;
+      evento.preventDefault();
+      const boton = evento.submitter;
+      if (boton) boton.disabled = true;
+      try {
+        const respuesta = await fetch(`${form.action}?ajax=1`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams(new FormData(form)),
+        });
+        const datos = await respuesta.json().catch(() => ({}));
+        if (respuesta.status === 401) {
+          window.location.href = "/entrar";
+          return;
+        }
+        if (respuesta.ok && datos.ok) {
+          const articulo = form.closest(".admin__categoria");
+          const media =
+            articulo && articulo.querySelector(".admin__categoria-media");
+          if (media) {
+            media.innerHTML =
+              '<span class="admin__categoria-img admin__categoria-img--vacia">' +
+              "Sin foto</span>";
+          }
+          const nombreFoto =
+            articulo && articulo.querySelector("[data-foto-nombre]");
+          if (nombreFoto) nombreFoto.textContent = "Sin foto";
+          form.hidden = true;
+        }
+      } catch (_) {
+        /* sin recarga: si falla, se puede volver a intentar */
+      } finally {
+        if (boton) boton.disabled = false;
       }
     });
   });
@@ -225,6 +374,10 @@
     const listaProductos = document.querySelector("[data-productos-lista]");
     const resumenProductos = document.querySelector("[data-productos-resumen]");
     const avisoProductos = document.querySelector("[data-productos-aviso]");
+    const listaDestacados = document.querySelector("[data-destacados-lista]");
+    const resumenDestacados = document.querySelector(
+      "[data-destacados-resumen]"
+    );
 
     const resumenCatalogo = () => {
       if (!resumenProductos) return;
@@ -235,6 +388,45 @@
         `${destacados}/10 destacados`;
     };
     resumenCatalogo();
+
+    const filaProducto = (r, acciones) => `
+      <article class="admin__producto" data-ref="${esc(r.r)}">
+        <div class="admin__producto-media">${
+          r.img
+            ? `<img src="${esc(r.img)}" alt="" loading="lazy">`
+            : "<span>Sin foto</span>"
+        }</div>
+        <div class="admin__producto-datos">
+          <strong>${esc(r.t || r.r)}</strong>
+          <span class="admin__sub">${esc(r.r)} · ${esc(
+            r.cat
+          )} · ${r.e} en existencia</span>
+        </div>
+        <div class="admin__producto-acciones">${acciones}</div>
+      </article>`;
+
+    const pintarDestacados = () => {
+      const marcados = refs.filter((r) => r.d);
+      if (resumenDestacados) {
+        resumenDestacados.textContent = `${marcados.length} de 10`;
+      }
+      if (!listaDestacados) return;
+      if (!marcados.length) {
+        listaDestacados.innerHTML =
+          '<p class="admin__sub">No hay destacados. Marca productos con «☆ Destacar».</p>';
+        return;
+      }
+      listaDestacados.innerHTML = marcados
+        .map((r) =>
+          filaProducto(
+            r,
+            '<button type="button" class="admin__chip-boton activo" ' +
+              'data-accion="quitar">Quitar ★</button>'
+          )
+        )
+        .join("");
+    };
+    pintarDestacados();
 
     const pintarProductos = (filtro) => {
       if (!listaProductos) return;
@@ -326,6 +518,7 @@
               boton.textContent = ref.d ? "★ Destacado" : "☆ Destacar";
             }
             resumenCatalogo();
+            pintarDestacados();
             return;
           }
           if (avisoProductos) {
@@ -333,6 +526,53 @@
               datos.error === "maximo"
                 ? "Ya tienes 10 destacados. Quita uno antes de marcar otro."
                 : "No se pudo cambiar el producto.";
+          }
+        } catch (_) {
+          if (avisoProductos) {
+            avisoProductos.textContent =
+              "No se pudo conectar. Intenta de nuevo.";
+          }
+        } finally {
+          boton.disabled = false;
+        }
+      });
+    }
+
+    if (listaDestacados) {
+      listaDestacados.addEventListener("click", async (evento) => {
+        const boton = evento.target.closest("button[data-accion='quitar']");
+        const fila = boton && boton.closest("[data-ref]");
+        if (!boton || !fila) return;
+        const ref = refs.find((r) => r.r === fila.dataset.ref);
+        if (!ref) return;
+        boton.disabled = true;
+        try {
+          const respuesta = await fetch("/admin/productos/estado", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams({
+              referencia: ref.r,
+              campo: "destacado",
+              valor: "0",
+            }),
+          });
+          const datos = await respuesta.json().catch(() => ({}));
+          if (respuesta.status === 401) {
+            window.location.href = "/entrar";
+            return;
+          }
+          if (respuesta.ok && datos.ok) {
+            ref.d = datos.destacado;
+            pintarDestacados();
+            resumenCatalogo();
+            if (buscarProducto) pintarProductos(buscarProducto.value);
+            if (avisoProductos) avisoProductos.textContent = "";
+            return;
+          }
+          if (avisoProductos) {
+            avisoProductos.textContent = "No se pudo quitar el destacado.";
           }
         } catch (_) {
           if (avisoProductos) {

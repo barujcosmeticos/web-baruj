@@ -589,11 +589,17 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------- Categorías ---------- */
 
 .categorias {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   gap: .9rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: .4rem;
+  scrollbar-width: none;
 }
+.categorias::-webkit-scrollbar { display: none; }
 .categoria {
+  flex: 0 0 calc((100% - .9rem) / 2);
   display: block;
   padding: .55rem .55rem 1.1rem;
   border: 1px solid var(--borde);
@@ -658,7 +664,8 @@ button, input, select { font: inherit; color: inherit; }
 }
 
 @media (min-width: 760px) {
-  .categorias { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; }
+  .categorias { gap: 1.1rem; }
+  .categoria { flex-basis: calc((100% - 3.3rem) / 4); }
 }
 
 /* fondo suave para categorías que vienen del A2 con otros códigos */

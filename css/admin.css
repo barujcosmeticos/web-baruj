@@ -830,3 +830,28 @@
   color: var(--oro-texto);
 }
 .admin__chip-boton:disabled { opacity: .6; cursor: wait; }
+
+.admin__destacados {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: #fffaf9;
+}
+.admin__destacados-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+}
+.admin__destacados-cabecera h4 {
+  font-family: var(--fuente-titulo);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.admin__destacados-lista {
+  display: grid;
+  gap: .5rem;
+  margin-top: .7rem;
+}

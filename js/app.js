@@ -102,6 +102,53 @@
     ).join("");
   };
 
+  const iniciarCarruselCategorias = () => {
+    const pista = $("#lista-categorias");
+    if (!pista) return;
+    let pausa = false;
+    let direccion = 1;
+    let ultimo = 0;
+    let posicion = pista.scrollLeft;
+    let ultimaAuto = 0;
+    pista.addEventListener("scroll", () => {
+      if (performance.now() - ultimaAuto > 120) {
+        posicion = pista.scrollLeft;
+      }
+    });
+    const paso = (ahora) => {
+      if (!ultimo) ultimo = ahora;
+      const delta = Math.min(50, ahora - ultimo) / 16.7;
+      ultimo = ahora;
+      const maximo = pista.scrollWidth - pista.clientWidth;
+      const quieto =
+        pausa || document.documentElement.classList.contains("motion-off");
+      if (!quieto && maximo > 4) {
+        if (posicion >= maximo - 0.5) direccion = -1;
+        else if (posicion <= 0.5) direccion = 1;
+        posicion = Math.max(
+          0,
+          Math.min(maximo, posicion + direccion * 0.45 * delta)
+        );
+        ultimaAuto = performance.now();
+        pista.scrollLeft = posicion;
+      } else {
+        posicion = pista.scrollLeft;
+      }
+      requestAnimationFrame(paso);
+    };
+    ["pointerenter", "focusin", "touchstart"].forEach((evento) =>
+      pista.addEventListener(evento, () => {
+        pausa = true;
+      })
+    );
+    ["pointerleave", "focusout", "touchend"].forEach((evento) =>
+      pista.addEventListener(evento, () => {
+        pausa = false;
+      })
+    );
+    requestAnimationFrame(paso);
+  };
+
   const pintarChips = () => {
     const contenedor = $("#chips");
     if (!contenedor) return;
@@ -555,6 +602,7 @@
 
   prepararEnlaces();
   pintarCategorias();
+  iniciarCarruselCategorias();
   pintarChips();
   pintarProductos();
   inicializarEventos();

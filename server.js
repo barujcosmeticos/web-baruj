@@ -564,6 +564,14 @@ const textoHero = () => {
   };
 };
 
+const TEXTO_CATEGORIAS_DEFECTO =
+  "Cuatro líneas, una misma idea: que te sientas bien contigo.";
+
+const textoCategorias = () => {
+  const guardado = datos.textos && datos.textos.categorias;
+  return typeof guardado === "string" ? guardado : TEXTO_CATEGORIAS_DEFECTO;
+};
+
 const heroHTML = () => {
   const hero = datos.hero || {};
   if (!hero.reemplazado) return COLLAGE_ARCOS;
@@ -919,6 +927,7 @@ const variablesBase = (req, sesion) => {
     HERO_FUENTE_LINEA: fuenteCss("titulo", textoHero().fuente_linea),
     HERO_FUENTE_SCRIPT: fuenteCss("script", textoHero().fuente_scripto),
     HERO_FUENTE_PARRAFO: fuenteCss("parrafo", textoHero().fuente_parrafo),
+    TEXTO_CATEGORIAS: escapar(textoCategorias()),
     CATEGORIAS_JSON: JSON.stringify(categoriasPublicas()).replace(/</g, "\\u003c"),
     CSS_ESTILOS: `/css/estilos.css?v=${VERSION}`,
     CSS_ADMIN: `/css/admin.css?v=${VERSION}`,
@@ -1378,6 +1387,18 @@ const heroBloqueHTML = () => {
             )}</select>
           </fieldset>
 
+          <fieldset class="admin__campo">
+            <legend>4. Texto de categorías</legend>
+            <label for="texto-categorias">
+              Frase debajo de «Explora por categoría»
+            </label>
+            <input id="texto-categorias" name="categorias_texto" type="text"
+                   maxlength="200" value="${escapar(textoCategorias())}">
+            <p class="admin__sub">
+              Solo cambia el texto; la tipografía y el tamaño se mantienen.
+            </p>
+          </fieldset>
+
           <p class="admin__sub">
             Puedes cambiar el texto y la tipografía; el color se mantiene.
           </p>
@@ -1502,18 +1523,13 @@ const productosBloqueHTML = () => {
                 }</span>
                 <p class="admin__sub" data-categoria-estado role="status"></p>
               </form>
-              ${
-                foto
-                  ? `<form method="post"
-                          action="/admin/categorias/foto/quitar"
-                          data-confirm="¿Quitar la foto de ${nombre}?">
-                       <input type="hidden" name="codigo" value="${codigo}">
-                       <button class="admin__enlace" type="submit">
-                         Quitar foto
-                       </button>
-                     </form>`
-                  : ""
-              }
+              <form method="post"
+                    action="/admin/categorias/foto/quitar"
+                    data-categoria-quitar ${foto ? "" : "hidden"}
+                    data-confirm="¿Quitar la foto de ${nombre}?">
+                <input type="hidden" name="codigo" value="${codigo}">
+                <button class="admin__enlace" type="submit">Quitar foto</button>
+              </form>
             </div>
           </article>`;
         })
@@ -1570,6 +1586,13 @@ const productosBloqueHTML = () => {
             cada producto y marcar hasta <strong>10 destacados</strong> para el
             inicio.
           </p>
+          <div class="admin__destacados">
+            <div class="admin__destacados-cabecera">
+              <h4>Destacados</h4>
+              <span class="admin__sub" data-destacados-resumen></span>
+            </div>
+            <div class="admin__destacados-lista" data-destacados-lista></div>
+          </div>
           <div class="admin__buscar">
             <input id="buscar-producto" type="search" autocomplete="off"
                    placeholder="Buscar por nombre o referencia…">
@@ -2141,6 +2164,13 @@ const manejar = async (req, res) => {
       ? Math.max(0, Math.min(99999, Math.floor(valor)))
       : 0;
     guardarDatos();
+    if (url.searchParams.get("ajax") === "1") {
+      responderJson(req, res, 200, {
+        ok: true,
+        minimo: datos.minimoExistencia,
+      });
+      return;
+    }
     redirigir(req, res, "/admin?ok=minimo&tab=productos");
     return;
   }
@@ -2200,6 +2230,10 @@ const manejar = async (req, res) => {
     borrarFotoCategoria(claveFoto(codigo));
     categoria.foto = "";
     guardarDatos();
+    if (url.searchParams.get("ajax") === "1") {
+      responderJson(req, res, 200, { ok: true });
+      return;
+    }
     redirigir(req, res, "/admin?ok=foto-quitada&tab=productos");
     return;
   }
@@ -2273,6 +2307,15 @@ const manejar = async (req, res) => {
       categoria.detallePropio = true;
     }
     guardarDatos();
+    if (url.searchParams.get("ajax") === "1") {
+      responderJson(req, res, 200, {
+        ok: true,
+        detalle: categoria.detalle,
+        detalleA2: String(categoria.detalleA2 || ""),
+        detallePropio: categoria.detallePropio === true,
+      });
+      return;
+    }
     redirigir(req, res, "/admin?ok=detalle&tab=productos");
     return;
   }
@@ -2295,6 +2338,10 @@ const manejar = async (req, res) => {
     }
     categoria.visible = visible;
     guardarDatos();
+    if (url.searchParams.get("ajax") === "1") {
+      responderJson(req, res, 200, { ok: true, visible });
+      return;
+    }
     redirigir(req, res, "/admin?ok=visible&tab=productos");
     return;
   }
@@ -2328,7 +2375,7 @@ const manejar = async (req, res) => {
     }
     categoria.foto = nombre;
     guardarDatos();
-    responderJson(req, res, 200, { ok: true });
+    responderJson(req, res, 200, { ok: true, foto: fotoCategoria(categoria) });
     return;
   }
 
@@ -2486,6 +2533,9 @@ const manejar = async (req, res) => {
     const linea = String(campos.get("linea") || "").trim().slice(0, 120);
     const scripto = String(campos.get("scripto") || "").trim().slice(0, 160);
     const parrafo = String(campos.get("parrafo") || "").trim().slice(0, 600);
+    const categoriasTexto = String(campos.get("categorias_texto") || "")
+      .trim()
+      .slice(0, 200);
     const fuente_linea = fuenteValida(
       "titulo",
       String(campos.get("fuente_linea") || "")
@@ -2509,6 +2559,7 @@ const manejar = async (req, res) => {
       fuente_scripto,
       fuente_parrafo,
     };
+    datos.textos.categorias = categoriasTexto;
     guardarDatos();
     redirigir(req, res, "/admin?ok=textos&tab=diseno");
     return;
