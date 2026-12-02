@@ -18,7 +18,7 @@ const CATEGORIAS_DEFECTO = [
   { id: "belleza", nombre: "Belleza", detalle: "Todo para tu cabello", icono: "tijeras" },
   { id: "unas", nombre: "Uñas", detalle: "Detalles que enamoran", icono: "esmalte" },
   { id: "cosmeticos", nombre: "Cosméticos", detalle: "Resalta tu belleza", icono: "labial" },
-  { id: "fibras", nombre: "Fibras premium", detalle: "Calidad profesional", icono: "fibra" },
+  { id: "fibras", nombre: "Kanekalon", detalle: "Calidad profesional", icono: "fibra" },
 ];
 
 const ICONOS_CATEGORIA = {
@@ -134,11 +134,11 @@ const PRODUCTOS_DEFECTO = [
   },
   {
     id: 8,
-    nombre: "Fibra rizada premium",
+    nombre: "Kanekalon rizado premium",
     categoria: "fibras",
     icono: "fibra",
     descripcion:
-      "Fibra de alta calidad para lograr volumen y rizo definido con un " +
+      "Kanekalon de alta calidad para lograr volumen y rizo definido con un " +
       "acabado natural.",
     etiqueta: "Nuevo",
     precio: null,
@@ -146,7 +146,7 @@ const PRODUCTOS_DEFECTO = [
   },
   {
     id: 9,
-    nombre: "Fibra lisa premium",
+    nombre: "Kanekalon liso premium",
     categoria: "fibras",
     icono: "fibra",
     descripcion:

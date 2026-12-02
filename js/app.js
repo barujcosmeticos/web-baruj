@@ -209,6 +209,87 @@
     requestAnimationFrame(paso);
   };
 
+  const iniciarOpiniones = () => {
+    const pista = document.getElementById("opiniones-pista");
+    if (!pista) return;
+    const originales = [...pista.children];
+    if (!originales.length) return;
+    for (let copia = 0; copia < 2; copia += 1) {
+      originales.forEach((figura) =>
+        pista.appendChild(figura.cloneNode(true))
+      );
+    }
+    const anchoSet = () => {
+      const items = pista.children;
+      if (items.length > originales.length) {
+        return items[originales.length].offsetLeft - items[0].offsetLeft;
+      }
+      return pista.scrollWidth;
+    };
+    let pausa = false;
+    let posicion = pista.scrollLeft;
+    let ultimaAuto = 0;
+    let ultimo = 0;
+    pista.addEventListener("scroll", () => {
+      if (performance.now() - ultimaAuto > 120) {
+        posicion = pista.scrollLeft;
+      }
+    });
+    const paso = (ahora) => {
+      if (!ultimo) ultimo = ahora;
+      const delta = Math.min(50, ahora - ultimo) / 16.7;
+      ultimo = ahora;
+      const quieto =
+        pausa || document.documentElement.classList.contains("motion-off");
+      if (!quieto) {
+        posicion += 0.45 * delta;
+        const tope = anchoSet();
+        if (posicion >= tope) posicion -= tope;
+        ultimaAuto = performance.now();
+        pista.scrollLeft = posicion;
+      } else {
+        posicion = pista.scrollLeft;
+      }
+      requestAnimationFrame(paso);
+    };
+    ["pointerenter", "focusin", "touchstart"].forEach((evento) =>
+      pista.addEventListener(evento, () => {
+        pausa = true;
+      })
+    );
+    ["pointerleave", "focusout", "touchend"].forEach((evento) =>
+      pista.addEventListener(evento, () => {
+        pausa = false;
+      })
+    );
+
+    let arrastre = null;
+    pista.addEventListener("pointerdown", (evento) => {
+      if (evento.pointerType !== "mouse") return;
+      arrastre = { x: evento.clientX, izquierda: pista.scrollLeft };
+      pausa = true;
+      try {
+        pista.setPointerCapture(evento.pointerId);
+      } catch (_) {}
+    });
+    pista.addEventListener("pointermove", (evento) => {
+      if (!arrastre) return;
+      const ancho = anchoSet();
+      let valor = arrastre.izquierda - (evento.clientX - arrastre.x);
+      valor = ((valor % ancho) + ancho) % ancho;
+      posicion = valor;
+      pista.scrollLeft = valor;
+    });
+    const soltar = () => {
+      arrastre = null;
+      pausa = false;
+    };
+    pista.addEventListener("pointerup", soltar);
+    pista.addEventListener("pointercancel", soltar);
+
+    requestAnimationFrame(paso);
+  };
+
   const pintarChips = () => {
     const contenedor = $("#chips");
     if (!contenedor) return;
@@ -689,6 +770,7 @@
   pintarCategorias();
   iniciarCarruselCategorias();
   prepararCinta();
+  iniciarOpiniones();
   pintarChips();
   pintarProductos();
   inicializarEventos();

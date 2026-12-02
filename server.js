@@ -82,7 +82,7 @@ const CATEGORIAS_DEFECTO = [
   { id: "belleza", nombre: "Belleza", detalle: "Todo para tu cabello", icono: "tijeras" },
   { id: "unas", nombre: "Uñas", detalle: "Detalles que enamoran", icono: "esmalte" },
   { id: "cosmeticos", nombre: "Cosméticos", detalle: "Resalta tu belleza", icono: "labial" },
-  { id: "fibras", nombre: "Fibras premium", detalle: "Calidad profesional", icono: "fibra" },
+  { id: "fibras", nombre: "Kanekalon", detalle: "Calidad profesional", icono: "fibra" },
 ];
 
 const MAX_CATEGORIA = 8 * 1024 * 1024;
@@ -432,6 +432,16 @@ const escapar = (texto) =>
     "'": "&#39;",
   }[c]));
 
+// En Colombia no se usa la palabra "fibra": siempre se muestra "kanekalon".
+const sinFibras = (texto) =>
+  String(texto ?? "")
+    .replace(/\bFIBRAS\b/g, "KANEKALON")
+    .replace(/\bFIBRA\b/g, "KANEKALON")
+    .replace(/\bFibras\b/g, "Kanekalon")
+    .replace(/\bFibra\b/g, "Kanekalon")
+    .replace(/\bfibras\b/g, "kanekalon")
+    .replace(/\bfibra\b/g, "kanekalon");
+
 /* ---------- marca ---------- */
 
 const archivoLogo = () => {
@@ -541,7 +551,7 @@ const TEXTO_HERO_DEFECTO = {
   linea: "Elegir calidad",
   scripto: "también es una forma de amor propio",
   parrafo:
-    "Belleza, uñas, cosméticos y fibras premium elegidos para acompañarte " +
+    "Belleza, uñas, cosméticos y kanekalon premium elegidos para acompañarte " +
     "todos los días. Piezas que se sienten tan bien como se ven.",
   fuente_linea: "cormorant",
   fuente_scripto: "parisienne",
@@ -555,9 +565,9 @@ const textoHero = () => {
       ? guardado[clave]
       : TEXTO_HERO_DEFECTO[clave];
   return {
-    linea: elegir("linea"),
-    scripto: elegir("scripto"),
-    parrafo: elegir("parrafo"),
+    linea: sinFibras(elegir("linea")),
+    scripto: sinFibras(elegir("scripto")),
+    parrafo: sinFibras(elegir("parrafo")),
     fuente_linea: fuenteValida("titulo", elegir("fuente_linea")),
     fuente_scripto: fuenteValida("script", elegir("fuente_scripto")),
     fuente_parrafo: fuenteValida("parrafo", elegir("fuente_parrafo")),
@@ -567,9 +577,33 @@ const textoHero = () => {
 const TEXTO_CATEGORIAS_DEFECTO =
   "Cuatro líneas, una misma idea: que te sientas bien contigo.";
 
+const MARCA_DEFECTO_1 =
+  "En Baruj Cosmetics creemos que la belleza es una forma de expresión, " +
+  "confianza y bienestar. Por eso ofrecemos productos de alta calidad, " +
+  "con estilo y a la vanguardia de las últimas tendencias.";
+
+const MARCA_DEFECTO_2 =
+  "Cada producto que ves aquí pasa por una selección pensada para " +
+  "acompañarte en tu rutina: desde el cuidado del cabello hasta el " +
+  "detalle final de un look.";
+
+const textoMarca = (numero) => {
+  const guardado = datos.textos && datos.textos.marca;
+  const clave = numero === 2 ? "p2" : "p1";
+  const valor =
+    guardado && typeof guardado[clave] === "string"
+      ? guardado[clave]
+      : numero === 2
+        ? MARCA_DEFECTO_2
+        : MARCA_DEFECTO_1;
+  return sinFibras(valor);
+};
+
 const textoCategorias = () => {
   const guardado = datos.textos && datos.textos.categorias;
-  return typeof guardado === "string" ? guardado : TEXTO_CATEGORIAS_DEFECTO;
+  return sinFibras(
+    typeof guardado === "string" ? guardado : TEXTO_CATEGORIAS_DEFECTO
+  );
 };
 
 const heroHTML = () => {
@@ -783,8 +817,8 @@ const categoriasPublicas = () => {
   if (!cat.length) {
     return categoriasHeredadas().map((c) => ({
       id: String(c.id || c.codigo || ""),
-      nombre: String(c.nombre || ""),
-      detalle: String(c.detalle || ""),
+      nombre: sinFibras(String(c.nombre || "")),
+      detalle: sinFibras(String(c.detalle || "")),
       icono: String(c.icono || ""),
       foto: fotoCategoria(c),
     }));
@@ -793,8 +827,8 @@ const categoriasPublicas = () => {
     .filter((c) => c.presente !== false && c.visible === true)
     .map((c) => ({
       id: String(c.codigo || ""),
-      nombre: String(c.nombre || ""),
-      detalle: String(c.detalle || ""),
+      nombre: sinFibras(String(c.nombre || "")),
+      detalle: sinFibras(String(c.detalle || "")),
       icono: String(c.icono || ""),
       foto: fotoCategoria(c),
     }));
@@ -861,9 +895,9 @@ const productosPublicos = () => {
     .filter((p) => !ocultos.has(normalizarRef(p.referencia)))
     .map((p) => ({
       id: Number(p.id),
-      nombre: String(p.nombre || ""),
+      nombre: sinFibras(String(p.nombre || "")),
       categoria: String(p.categoria || ""),
-      descripcion: String(p.descripcion || ""),
+      descripcion: sinFibras(String(p.descripcion || "")),
       referencia: String(p.referencia || ""),
       marca: String(p.marca || ""),
       precio:
@@ -989,6 +1023,8 @@ const variablesBase = (req, sesion) => {
     HERO_FUENTE_SCRIPT: fuenteCss("script", textoHero().fuente_scripto),
     HERO_FUENTE_PARRAFO: fuenteCss("parrafo", textoHero().fuente_parrafo),
     TEXTO_CATEGORIAS: escapar(textoCategorias()),
+    MARCA_TEXTO_1: escapar(textoMarca(1)),
+    MARCA_TEXTO_2: escapar(textoMarca(2)),
     CATEGORIAS_LISTA: categoriasListaHTML(),
     CATEGORIAS_JSON: JSON.stringify(categoriasPublicas()).replace(/</g, "\\u003c"),
     CSS_ESTILOS: `/css/estilos.css?v=${VERSION}`,
@@ -1461,6 +1497,20 @@ const heroBloqueHTML = () => {
             <p class="admin__sub">
               Solo cambia el texto; la tipografía y el tamaño se mantienen.
             </p>
+          </fieldset>
+
+          <fieldset class="admin__campo">
+            <legend>5. Textos de la marca</legend>
+            <label for="texto-marca-1">
+              Primer párrafo (inicio y nosotros)
+            </label>
+            <textarea id="texto-marca-1" name="marca_1" rows="4"
+                      maxlength="600">${escapar(textoMarca(1))}</textarea>
+            <label for="texto-marca-2">
+              Segundo párrafo (solo nosotros)
+            </label>
+            <textarea id="texto-marca-2" name="marca_2" rows="4"
+                      maxlength="600">${escapar(textoMarca(2))}</textarea>
           </fieldset>
 
           <p class="admin__sub">
@@ -2651,6 +2701,12 @@ const manejar = async (req, res) => {
     const categoriasTexto = String(campos.get("categorias_texto") || "")
       .trim()
       .slice(0, 200);
+    const marca1 = String(campos.get("marca_1") || "")
+      .trim()
+      .slice(0, 600);
+    const marca2 = String(campos.get("marca_2") || "")
+      .trim()
+      .slice(0, 600);
     const fuente_linea = fuenteValida(
       "titulo",
       String(campos.get("fuente_linea") || "")
@@ -2675,6 +2731,7 @@ const manejar = async (req, res) => {
       fuente_parrafo,
     };
     datos.textos.categorias = categoriasTexto;
+    datos.textos.marca = { p1: marca1, p2: marca2 };
     guardarDatos();
     redirigir(req, res, "/admin?ok=textos&tab=diseno");
     return;
@@ -2711,15 +2768,15 @@ const manejar = async (req, res) => {
   const paginas = {
     "/": {
       vista: "inicio",
-      titulo: "Baruj Cosmetics — Belleza, uñas, cosméticos y fibras",
+      titulo: "Baruj Cosmetics — Belleza, uñas, cosméticos y kanekalon",
       descripcion:
-        "Belleza, uñas, cosméticos y fibras premium. Calidad garantizada y envíos a todo Colombia.",
+        "Belleza, uñas, cosméticos y kanekalon premium. Calidad garantizada y envíos a todo Colombia.",
     },
     "/productos": {
       vista: "productos",
       titulo: "Productos — Baruj Cosmetics",
       descripcion:
-        "Catálogo de belleza, uñas, cosméticos y fibras premium de Baruj Cosmetics.",
+        "Catálogo de belleza, uñas, cosméticos y kanekalon premium de Baruj Cosmetics.",
     },
     "/categorias": {
       vista: "categorias",

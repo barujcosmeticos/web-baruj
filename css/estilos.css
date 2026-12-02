@@ -943,10 +943,16 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------- Opiniones ---------- */
 
 .opiniones {
-  display: grid;
+  display: flex;
   gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: .5rem;
+  scrollbar-width: none;
+  cursor: grab;
 }
+.opiniones::-webkit-scrollbar { display: none; }
 .opinion {
+  flex: 0 0 min(340px, 82vw);
   padding: 1.6rem 1.5rem;
   border: 1px solid var(--borde);
   border-radius: var(--radio);
@@ -969,7 +975,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 
 @media (min-width: 760px) {
-  .opiniones { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
+  .opiniones { gap: 1.2rem; }
 }
 
 /* ---------- Contacto ---------- */
