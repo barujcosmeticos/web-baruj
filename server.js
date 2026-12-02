@@ -805,6 +805,36 @@ const minimoExistencia = () => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
+const categoriasListaHTML = () => {
+  const lista = categoriasPublicas();
+  if (!lista.length) {
+    return '<p class="categorias-pagina__vacio">Todavía no hay categorías publicadas.</p>';
+  }
+  return `<div class="categorias-pagina">${lista
+    .map((c) => {
+      const icono = escapar(c.icono || "paleta");
+      return `<a class="categoria" href="/productos?categoria=${encodeURIComponent(
+        c.id
+      )}">
+          <span class="categoria__media" data-cat="${escapar(c.id)}">
+            ${
+              c.foto
+                ? `<img class="categoria__foto" src="${escapar(
+                    c.foto
+                  )}" alt="" loading="lazy" decoding="async">`
+                : `<svg class="icono" aria-hidden="true"><use href="#i-${icono}"></use></svg>`
+            }
+            <span class="categoria__flecha" aria-hidden="true">
+              <svg class="icono"><use href="#i-flecha"></use></svg>
+            </span>
+          </span>
+          <h3>${escapar(c.nombre)}</h3>
+          ${c.detalle ? `<p>${escapar(c.detalle)}</p>` : ""}
+        </a>`;
+    })
+    .join("")}</div>`;
+};
+
 const productosOcultos = () =>
   new Set(
     (Array.isArray(datos.productosOcultos) ? datos.productosOcultos : []).map(
@@ -959,6 +989,7 @@ const variablesBase = (req, sesion) => {
     HERO_FUENTE_SCRIPT: fuenteCss("script", textoHero().fuente_scripto),
     HERO_FUENTE_PARRAFO: fuenteCss("parrafo", textoHero().fuente_parrafo),
     TEXTO_CATEGORIAS: escapar(textoCategorias()),
+    CATEGORIAS_LISTA: categoriasListaHTML(),
     CATEGORIAS_JSON: JSON.stringify(categoriasPublicas()).replace(/</g, "\\u003c"),
     CSS_ESTILOS: `/css/estilos.css?v=${VERSION}`,
     CSS_ADMIN: `/css/admin.css?v=${VERSION}`,
@@ -2689,6 +2720,12 @@ const manejar = async (req, res) => {
       titulo: "Productos — Baruj Cosmetics",
       descripcion:
         "Catálogo de belleza, uñas, cosméticos y fibras premium de Baruj Cosmetics.",
+    },
+    "/categorias": {
+      vista: "categorias",
+      titulo: "Categorías — Baruj Cosmetics",
+      descripcion:
+        "Todas las categorías de Baruj Cosmetics: belleza, uñas, cosméticos y más.",
     },
     "/nosotros": {
       vista: "nosotros",

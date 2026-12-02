@@ -209,44 +209,6 @@
     requestAnimationFrame(paso);
   };
 
-  const prepararDialogoCategorias = () => {
-    const dialogo = document.getElementById("categorias-dialogo");
-    const lista = document.getElementById("categorias-dialogo-lista");
-    const abrir = document.querySelector("[data-abrir-categorias]");
-    if (!dialogo || !lista) return;
-    lista.innerHTML = CATEGORIAS.length
-      ? CATEGORIAS.map(
-          (c) => `<li>
-            <a href="/productos?categoria=${encodeURIComponent(c.id)}">
-              <span class="categorias-dialogo__media" data-cat="${escapar(
-                c.id
-              )}">${
-                c.foto
-                  ? `<img src="${escapar(c.foto)}" alt="" loading="lazy">`
-                  : icono(c.icono)
-              }</span>
-              <span class="categorias-dialogo__texto">
-                <strong>${escapar(c.nombre)}</strong>
-                ${c.detalle ? `<small>${escapar(c.detalle)}</small>` : ""}
-              </span>
-              ${icono("flecha")}
-            </a>
-          </li>`
-        ).join("")
-      : '<li class="categorias-dialogo__vacio">Todavía no hay categorías.</li>';
-    if (abrir) {
-      abrir.addEventListener("click", () => {
-        if (typeof dialogo.showModal === "function") dialogo.showModal();
-        else dialogo.setAttribute("open", "");
-      });
-    }
-    const cerrar = dialogo.querySelector("[data-cerrar-categorias]");
-    if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
-    dialogo.addEventListener("click", (evento) => {
-      if (evento.target === dialogo) dialogo.close();
-    });
-  };
-
   const pintarChips = () => {
     const contenedor = $("#chips");
     if (!contenedor) return;
@@ -726,7 +688,6 @@
 
   pintarCategorias();
   iniciarCarruselCategorias();
-  prepararDialogoCategorias();
   prepararCinta();
   pintarChips();
   pintarProductos();

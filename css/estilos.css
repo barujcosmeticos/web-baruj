@@ -1575,3 +1575,19 @@ html.motion-off [data-revelar] {
   color: var(--tinta-suave);
   font-size: .9rem;
 }
+
+/* ---------- página de categorías ---------- */
+
+.categorias-pagina {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem;
+}
+.categorias-pagina .categoria { flex: none; }
+.categorias-pagina__vacio { color: var(--tinta-suave); }
+@media (min-width: 760px) {
+  .categorias-pagina {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+}
