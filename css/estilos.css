@@ -1735,3 +1735,36 @@ html.motion-off [data-revelar] {
 .carrito-form .boton { justify-self: start; margin-top: .5rem; }
 #carrito-exito { max-width: 560px; padding-top: 1rem; }
 #carrito-exito h2 { font-family: var(--fuente-titulo); }
+
+.ficha__compra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  margin-top: .8rem;
+}
+.ficha__cantidad {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .25rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+}
+.ficha__cantidad button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--rosa-tenue);
+  color: var(--rosa-oscuro);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ficha__cantidad button:disabled { opacity: .4; cursor: default; }
+.ficha__cantidad span {
+  min-width: 24px;
+  font-weight: 700;
+  text-align: center;
+}

@@ -152,9 +152,16 @@
         <svg class="icono" aria-hidden="true"><use href="#i-whatsapp"></use></svg>
         <span id="ficha-whatsapp-texto">Consultar por WhatsApp</span>
       </a>
-      <button class="boton boton--contorno" id="ficha-agregar" type="button" hidden>
-        Agregar al carrito
-      </button>
+      <div class="ficha__compra" id="ficha-compra" hidden>
+        <div class="ficha__cantidad" id="ficha-cantidad-caja">
+          <button type="button" data-ficha-cantidad="menos" aria-label="Quitar uno">−</button>
+          <span id="ficha-cantidad">1</span>
+          <button type="button" data-ficha-cantidad="mas" aria-label="Agregar uno">+</button>
+        </div>
+        <button class="boton boton--rosa" id="ficha-agregar" type="button">
+          Agregar al carrito
+        </button>
+      </div>
       <p class="ficha__nota">Te respondemos con disponibilidad y precio.</p>
     </div>
   </dialog>

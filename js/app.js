@@ -400,6 +400,39 @@
   };
 
   const fichaAgregar = document.getElementById("ficha-agregar");
+  const fichaCompra = document.getElementById("ficha-compra");
+  const fichaCantidadNum = document.getElementById("ficha-cantidad");
+  const fichaCantidadMas = document.querySelector(
+    '[data-ficha-cantidad="mas"]'
+  );
+  const fichaCantidadMenos = document.querySelector(
+    '[data-ficha-cantidad="menos"]'
+  );
+  let fichaCantidadValor = 1;
+  let fichaCantidadMax = 1;
+  const pintarFichaCantidad = () => {
+    if (fichaCantidadNum) {
+      fichaCantidadNum.textContent = String(fichaCantidadValor);
+    }
+    if (fichaCantidadMas) {
+      fichaCantidadMas.disabled = fichaCantidadValor >= fichaCantidadMax;
+    }
+    if (fichaCantidadMenos) {
+      fichaCantidadMenos.disabled = fichaCantidadValor <= 1;
+    }
+  };
+  document.querySelectorAll("[data-ficha-cantidad]").forEach((boton) => {
+    boton.addEventListener("click", () => {
+      if (boton.dataset.fichaCantidad === "mas") {
+        fichaCantidadValor = Math.min(
+          fichaCantidadMax, fichaCantidadValor + 1
+        );
+      } else {
+        fichaCantidadValor = Math.max(1, fichaCantidadValor - 1);
+      }
+      pintarFichaCantidad();
+    });
+  });
 
   /* ---------- carrito ---------- */
 
@@ -653,7 +686,10 @@
 
   if (fichaAgregar) {
     fichaAgregar.addEventListener("click", () => {
-      agregarAlCarrito(fichaAgregar.dataset.ref || "");
+      agregarAlCarrito(
+        fichaAgregar.dataset.ref || "",
+        fichaCantidadValor
+      );
       if (ficha) ficha.close();
     });
   }
@@ -690,8 +726,15 @@
         ? "Precio y disponibilidad por WhatsApp"
         : formatoPrecio.format(producto.precio);
     if (fichaAgregar) {
-      fichaAgregar.hidden = !producto.referencia;
+      const maximo = maximoProducto(producto);
+      const puede = Boolean(producto.referencia) && maximo > 0;
       fichaAgregar.dataset.ref = producto.referencia || "";
+      fichaAgregar.hidden = !puede;
+      fichaAgregar.disabled = !puede;
+      if (fichaCompra) fichaCompra.hidden = !puede;
+      fichaCantidadValor = 1;
+      fichaCantidadMax = Math.max(1, maximo);
+      pintarFichaCantidad();
     }
 
     const mensaje =
