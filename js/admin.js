@@ -507,7 +507,7 @@
       }
       listaProductos.innerHTML = encontrados
         .map(
-          (r) => `<article class="admin__producto" data-ref="${esc(r.r)}">
+          (r, indice) => `<article class="admin__producto" data-ref="${esc(r.r)}">
             <div class="admin__producto-media">${
               r.img
                 ? `<img src="${esc(r.img)}" alt="" loading="lazy">`
@@ -528,6 +528,14 @@
               }" data-accion="destacado">${
                 r.d ? "★ Destacado" : "☆ Destacar"
               }</button>
+              <input id="prod-foto-${indice}" type="file"
+                     class="admin__archivo-input"
+                     accept="image/jpeg,image/png,image/webp"
+                     data-foto-producto="${esc(r.r)}">
+              <label class="admin__chip-boton" for="prod-foto-${indice}"
+                     title="Subir la foto directamente a esta referencia">
+                Subir foto
+              </label>
             </div>
           </article>`
         )
@@ -589,6 +597,72 @@
           }
         } finally {
           boton.disabled = false;
+        }
+      });
+    }
+
+    if (listaProductos) {
+      listaProductos.addEventListener("change", async (evento) => {
+        const entrada = evento.target.closest(
+          "input[data-foto-producto]"
+        );
+        if (!entrada) return;
+        const archivo = entrada.files && entrada.files[0];
+        if (!archivo) return;
+        const referencia = entrada.dataset.fotoProducto || "";
+        const ref = refs.find((r) => r.r === referencia);
+        if (!ref) return;
+        if (!/^image\/(png|jpeg|webp)$/.test(archivo.type)) {
+          if (avisoProductos) {
+            avisoProductos.textContent =
+              "La foto debe ser JPG, PNG o WebP.";
+          }
+          entrada.value = "";
+          return;
+        }
+        if (avisoProductos) {
+          avisoProductos.textContent = "Optimizando y subiendo foto…";
+        }
+        try {
+          const blob = await optimizarProducto(archivo);
+          if (!blob) throw new Error("foto");
+          const respuesta = await fetch(
+            `/admin/productos/foto?referencia=${encodeURIComponent(
+              referencia
+            )}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": blob.type || "image/webp" },
+              body: blob,
+            }
+          );
+          const datos = await respuesta.json().catch(() => ({}));
+          if (respuesta.status === 401) {
+            window.location.href = "/entrar";
+            return;
+          }
+          if (respuesta.ok && datos.ok) {
+            ref.img = datos.foto || "";
+            ref.f = Boolean(datos.foto);
+            if (avisoProductos) {
+              avisoProductos.textContent = "Foto actualizada.";
+            }
+            pintarDestacados();
+            pintarProductos(buscarProducto.value);
+            return;
+          }
+          if (respuesta.status === 404) {
+            throw new Error("producto");
+          }
+          throw new Error("foto");
+        } catch (e) {
+          if (avisoProductos) {
+            avisoProductos.textContent =
+              e.message === "producto"
+                ? "Esa referencia ya no está en el catálogo."
+                : "No se pudo subir la foto.";
+          }
+          entrada.value = "";
         }
       });
     }

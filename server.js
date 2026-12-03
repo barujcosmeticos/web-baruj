@@ -2382,7 +2382,10 @@ const manejar = async (req, res) => {
       responderJson(req, res, 400, { error: "foto" });
       return;
     }
-    responderJson(req, res, 200, { ok: true });
+    responderJson(req, res, 200, {
+      ok: true,
+      foto: fotoProducto(producto.referencia),
+    });
     return;
   }
 
