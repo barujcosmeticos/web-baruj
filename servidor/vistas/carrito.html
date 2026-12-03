@@ -1,0 +1,56 @@
+    <section class="seccion seccion--carrito">
+      <div class="contenedor carrito-pagina">
+        <h1>Tu carrito</h1>
+        <p class="sub">Revisa los productos y envía el pedido. Te contactaremos por WhatsApp para confirmar.</p>
+
+        <div id="carrito-vacio">
+          <p class="admin__texto">Tu carrito está vacío.</p>
+          <a class="boton boton--rosa" href="/productos">Ver productos</a>
+        </div>
+
+        <div id="carrito-contenido" hidden>
+          <div class="carrito-lineas" id="carrito-lineas"></div>
+
+          <div class="carrito-resumen">
+            <p>Total <strong id="carrito-total">$ 0</strong></p>
+            <p class="sub" id="carrito-minimo"></p>
+            <p class="sub">El domicilio no está incluido en este valor.</p>
+          </div>
+
+          <div class="carrito-acciones">
+            <button class="carrito-enlace" type="button" id="carrito-vaciar">Vaciar carrito</button>
+          </div>
+
+          <form class="carrito-form" id="carrito-form">
+            <h2>Datos para el pedido</h2>
+            <label for="cl-nombre">Nombre completo</label>
+            <input id="cl-nombre" name="nombre" type="text" maxlength="100" required
+                   autocomplete="name">
+
+            <label for="cl-ciudad">Ciudad</label>
+            <input id="cl-ciudad" name="ciudad" type="text" maxlength="80" required
+                   autocomplete="address-level2">
+
+            <label for="cl-direccion">Dirección</label>
+            <input id="cl-direccion" name="direccion" type="text" maxlength="200" required
+                   autocomplete="street-address">
+
+            <label for="cl-telefono">Teléfono con WhatsApp</label>
+            <input id="cl-telefono" name="telefono" type="tel" maxlength="30" required
+                   autocomplete="tel" placeholder="Ej. 300 123 4567">
+
+            <button class="boton boton--rosa" type="submit" id="carrito-enviar">
+              Enviar pedido
+            </button>
+            <p class="sub" id="carrito-estado" role="status"></p>
+          </form>
+        </div>
+
+        <div id="carrito-exito" hidden>
+          <h2>¡Pedido recibido!</h2>
+          <p>Tu pedido es el <strong id="carrito-numero"></strong>.</p>
+          <p class="sub">Un asesor se comunicará contigo por WhatsApp para confirmar el pedido.</p>
+          <a class="boton boton--rosa" href="/productos">Seguir comprando</a>
+        </div>
+      </div>
+    </section>

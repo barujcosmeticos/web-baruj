@@ -389,11 +389,277 @@
                 <span class="producto__ver">Ver detalles ${icono("flecha")}</span>
               </span>
             </a>
+            ${p.referencia
+              ? `<button class="producto__agregar" type="button"
+                         data-agregar="${escapar(p.referencia)}">Agregar</button>`
+              : ""}
           </article>
         </div>`;
       })
       .join("");
   };
+
+  const fichaAgregar = document.getElementById("ficha-agregar");
+
+  /* ---------- carrito ---------- */
+
+  const CLAVE_CARRITO = "baruj-carrito";
+  const configWeb = (() => {
+    const nodo = document.getElementById("web-config");
+    try {
+      const valor = nodo ? JSON.parse(nodo.textContent) : {};
+      return { monto_minimo: Number(valor.monto_minimo || 0) };
+    } catch (_) {
+      return { monto_minimo: 0 };
+    }
+  })();
+
+  const leerCarrito = () => {
+    try {
+      const lista = JSON.parse(localStorage.getItem(CLAVE_CARRITO) || "[]");
+      return Array.isArray(lista) ? lista : [];
+    } catch (_) {
+      return [];
+    }
+  };
+
+  const productoPorRef = (referencia) =>
+    PRODUCTOS.find((p) => String(p.referencia || "") === String(referencia));
+
+  const maximoProducto = (producto) => {
+    const valor = Number(producto && producto.existencia);
+    return Number.isFinite(valor) ? Math.max(0, Math.floor(valor)) : 99;
+  };
+
+  const guardarCarrito = (carrito) => {
+    try {
+      localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito));
+    } catch (_) {}
+    actualizarContador();
+  };
+
+  const actualizarContador = () => {
+    const total = leerCarrito().reduce(
+      (suma, item) => suma + Number(item.cantidad || 0), 0
+    );
+    const cuenta = document.getElementById("carrito-cuenta");
+    if (!cuenta) return;
+    cuenta.textContent = String(total);
+    cuenta.hidden = total === 0;
+  };
+
+  const agregarAlCarrito = (referencia, cantidad = 1) => {
+    const producto = productoPorRef(referencia);
+    if (!producto) return false;
+    const maximo = maximoProducto(producto);
+    if (maximo <= 0) return false;
+    const carrito = leerCarrito();
+    const existente = carrito.find(
+      (i) => String(i.referencia) === String(referencia)
+    );
+    if (existente) {
+      existente.cantidad = Math.min(
+        maximo, Number(existente.cantidad || 0) + cantidad
+      );
+    } else {
+      carrito.push({ referencia: String(referencia), cantidad: Math.min(maximo, cantidad) });
+    }
+    guardarCarrito(carrito);
+    return true;
+  };
+
+  const pintarCarrito = () => {
+    const lista = document.getElementById("carrito-lineas");
+    if (!lista) return;
+    const carrito = [];
+    for (const item of leerCarrito()) {
+      const producto = productoPorRef(item.referencia);
+      if (!producto) continue;
+      const maximo = maximoProducto(producto);
+      const cantidad = Math.max(
+        1, Math.min(maximo, Math.floor(Number(item.cantidad || 1)))
+      );
+      if (maximo <= 0) continue;
+      carrito.push({ referencia: String(item.referencia), cantidad, producto });
+    }
+    guardarCarrito(carrito.map((i) => ({
+      referencia: i.referencia, cantidad: i.cantidad,
+    })));
+
+    const vacio = document.getElementById("carrito-vacio");
+    const contenido = document.getElementById("carrito-contenido");
+    const totalNodo = document.getElementById("carrito-total");
+    const minimoNodo = document.getElementById("carrito-minimo");
+    const enviar = document.getElementById("carrito-enviar");
+    const total = carrito.reduce(
+      (suma, i) =>
+        suma + i.cantidad * (i.producto.precio == null ? 0 : Number(i.producto.precio)),
+      0
+    );
+    const minimo = configWeb.monto_minimo;
+    if (vacio) vacio.hidden = carrito.length > 0;
+    if (contenido) contenido.hidden = carrito.length === 0;
+    if (totalNodo) totalNodo.textContent = formatoPrecio.format(total);
+    if (minimoNodo) {
+      if (!carrito.length) minimoNodo.textContent = "";
+      else if (minimo > 0 && total < minimo) {
+        minimoNodo.textContent =
+          `Mínimo de compra: ${formatoPrecio.format(minimo)}. ` +
+          `Te faltan ${formatoPrecio.format(minimo - total)}.`;
+      } else if (minimo > 0) {
+        minimoNodo.textContent = `Mínimo de compra: ${formatoPrecio.format(minimo)}.`;
+      } else {
+        minimoNodo.textContent = "";
+      }
+    }
+    if (enviar) enviar.disabled = !carrito.length || total < minimo;
+
+    lista.innerHTML = carrito
+      .map((i) => {
+        const p = i.producto;
+        const maximo = maximoProducto(p);
+        return `<article class="carrito-linea" data-ref="${escapar(i.referencia)}">
+          <span class="carrito-linea__media" data-cat="${escapar(p.categoria)}">
+            ${p.imagen ? `<img src="${escapar(p.imagen)}" alt="" loading="lazy">` : icono(p.icono)}
+          </span>
+          <span class="carrito-linea__datos">
+            <strong>${escapar(p.nombre)}</strong>
+            <small>${p.precio == null ? "Precio por WhatsApp" : formatoPrecio.format(p.precio)}</small>
+          </span>
+          <span class="carrito-linea__cantidad">
+            <button type="button" data-carrito="menos" aria-label="Quitar uno">−</button>
+            <span>${i.cantidad}</span>
+            <button type="button" data-carrito="mas" aria-label="Agregar uno"
+                    ${i.cantidad >= maximo ? "disabled" : ""}>+</button>
+          </span>
+          <strong class="carrito-linea__subtotal">${
+            p.precio == null ? "—" : formatoPrecio.format(p.precio * i.cantidad)
+          }</strong>
+          <button type="button" class="carrito-linea__quitar" data-carrito="quitar">Quitar</button>
+        </article>`;
+      })
+      .join("");
+  };
+
+  document.addEventListener("click", (evento) => {
+    const boton = evento.target.closest("[data-agregar]");
+    if (boton) {
+      evento.preventDefault();
+      agregarAlCarrito(boton.dataset.agregar);
+      return;
+    }
+    const accion = evento.target.closest("[data-carrito]");
+    if (!accion) return;
+    const fila = accion.closest("[data-ref]");
+    if (!fila) return;
+    const referencia = fila.dataset.ref;
+    const tipo = accion.dataset.carrito;
+    const carrito = leerCarrito();
+    const item = carrito.find((i) => String(i.referencia) === referencia);
+    if (!item) return;
+    const producto = productoPorRef(referencia);
+    if (!producto) return;
+    if (tipo === "quitar") {
+      guardarCarrito(carrito.filter((i) => String(i.referencia) !== referencia));
+    } else if (tipo === "menos") {
+      item.cantidad = Math.max(1, Number(item.cantidad || 1) - 1);
+      guardarCarrito(carrito);
+    } else if (tipo === "mas") {
+      item.cantidad = Math.min(
+        maximoProducto(producto), Number(item.cantidad || 1) + 1
+      );
+      guardarCarrito(carrito);
+    }
+    pintarCarrito();
+  });
+
+  const vaciar = document.getElementById("carrito-vaciar");
+  if (vaciar) {
+    vaciar.addEventListener("click", () => {
+      if (!window.confirm("¿Vaciar todo el carrito?")) return;
+      guardarCarrito([]);
+      pintarCarrito();
+    });
+  }
+
+  const formCarrito = document.getElementById("carrito-form");
+  if (formCarrito) {
+    formCarrito.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const estado = document.getElementById("carrito-estado");
+      const enviar = document.getElementById("carrito-enviar");
+      const mensaje = (texto) => {
+        if (estado) estado.textContent = texto || "";
+      };
+      const nombre = String(formCarrito.nombre.value || "").trim();
+      const ciudad = String(formCarrito.ciudad.value || "").trim();
+      const direccion = String(formCarrito.direccion.value || "").trim();
+      const telefono = String(formCarrito.telefono.value || "").trim();
+      if (!nombre || !ciudad || !direccion || telefono.replace(/\D/g, "").length < 7) {
+        mensaje("Completa nombre, ciudad, dirección y teléfono.");
+        return;
+      }
+      const items = leerCarrito().map((i) => ({
+        referencia: i.referencia, cantidad: i.cantidad,
+      }));
+      if (!items.length) {
+        mensaje("El carrito está vacío.");
+        return;
+      }
+      if (enviar) enviar.disabled = true;
+      mensaje("Enviando pedido…");
+      try {
+        const respuesta = await fetch("/carrito/pedido", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            cliente: { nombre, ciudad, direccion, telefono },
+            items,
+            uuid: (window.crypto && window.crypto.randomUUID)
+              ? window.crypto.randomUUID()
+              : `web-${Date.now()}`,
+          }),
+        });
+        const datos = await respuesta.json().catch(() => ({}));
+        if (respuesta.ok && datos.ok) {
+          guardarCarrito([]);
+          const exito = document.getElementById("carrito-exito");
+          const contenido = document.getElementById("carrito-contenido");
+          const numero = document.getElementById("carrito-numero");
+          if (numero) numero.textContent = datos.numero || "";
+          if (contenido) contenido.hidden = true;
+          if (exito) exito.hidden = false;
+          return;
+        }
+        const errores = {
+          datos: "Completa nombre, ciudad, dirección y teléfono.",
+          vacio: "El carrito está vacío.",
+          producto: "Un producto ya no está disponible.",
+          existencia: "Un producto ya no tiene la cantidad disponible. Revisa el carrito.",
+          minimo: "El total no alcanza el mínimo de compra.",
+          panel_no: "La tienda no está conectada al panel. Intenta más tarde.",
+          token: "La tienda no pudo autorizar el pedido. Intenta más tarde.",
+          conexion: "No se pudo conectar con el panel. Intenta de nuevo.",
+          panel: "No se pudo registrar el pedido. Intenta de nuevo.",
+        };
+        mensaje(errores[datos.error] || "No se pudo enviar el pedido.");
+      } catch (_) {
+        mensaje("No se pudo conectar. Intenta de nuevo.");
+      } finally {
+        if (enviar) enviar.disabled = false;
+      }
+    });
+  }
+
+  if (fichaAgregar) {
+    fichaAgregar.addEventListener("click", () => {
+      agregarAlCarrito(fichaAgregar.dataset.ref || "");
+      if (ficha) ficha.close();
+    });
+  }
+
+  actualizarContador();
+  pintarCarrito();
 
   /* ---------- ficha del producto ---------- */
 
@@ -423,6 +689,10 @@
       producto.precio == null
         ? "Precio y disponibilidad por WhatsApp"
         : formatoPrecio.format(producto.precio);
+    if (fichaAgregar) {
+      fichaAgregar.hidden = !producto.referencia;
+      fichaAgregar.dataset.ref = producto.referencia || "";
+    }
 
     const mensaje =
       `Hola, me interesa ${producto.nombre} (${categoria}). ` +

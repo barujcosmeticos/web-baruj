@@ -839,6 +839,15 @@ const minimoExistencia = () => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
+const webConfig = () => {
+  const cat = catalogoWeb();
+  const web = (cat && cat.web) || {};
+  return {
+    monto_minimo: Number(web.monto_minimo || 0),
+    cliente_nombre: String(web.cliente_nombre || ""),
+  };
+};
+
 const categoriasListaHTML = () => {
   const lista = categoriasPublicas();
   if (!lista.length) {
@@ -902,6 +911,7 @@ const productosPublicos = () => {
       marca: String(p.marca || ""),
       precio:
         p.precio == null || p.precio === "" ? null : Number(p.precio),
+      existencia: Number(p.existencia || 0),
       icono: "paleta",
       etiqueta: "",
       imagen: fotoProducto(p.referencia),
@@ -984,10 +994,17 @@ const fusionarCatalogo = (remoto) => {
     }))
     .filter((p) => Number.isFinite(p.id) && p.nombre);
 
+  const webRemota = remoto.web && typeof remoto.web === "object"
+    ? remoto.web
+    : (datos.catalogo && datos.catalogo.web) || {};
   datos.catalogo = {
     sincronizado: new Date().toISOString(),
     categorias,
     productos,
+    web: {
+      monto_minimo: Number(webRemota.monto_minimo || 0),
+      cliente_nombre: String(webRemota.cliente_nombre || ""),
+    },
   };
 };
 
@@ -1027,6 +1044,7 @@ const variablesBase = (req, sesion) => {
     MARCA_TEXTO_2: escapar(textoMarca(2)),
     CATEGORIAS_LISTA: categoriasListaHTML(),
     CATEGORIAS_JSON: JSON.stringify(categoriasPublicas()).replace(/</g, "\\u003c"),
+    WEB_CONFIG_JSON: JSON.stringify(webConfig()).replace(/</g, "\\u003c"),
     CSS_ESTILOS: `/css/estilos.css?v=${VERSION}`,
     CSS_ADMIN: `/css/admin.css?v=${VERSION}`,
     JS_ADMIN: `/js/admin.js?v=${VERSION}`,
@@ -1049,7 +1067,9 @@ const pagina = (req, res, vistaNombre, { titulo, descripcion, activo, sesion }) 
     NAV: navHTML(activo),
     CONTENIDO: contenido,
     PRODUCTOS_JSON:
-      vistaNombre === "inicio" || vistaNombre === "productos"
+      vistaNombre === "inicio" ||
+      vistaNombre === "productos" ||
+      vistaNombre === "carrito"
         ? catalogoWeb()
           ? JSON.stringify(productosPublicos()).replace(/</g, "\\u003c")
           : "null"
@@ -1185,6 +1205,35 @@ const sincronizarCatalogo = async () => {
   fusionarCatalogo(remoto);
   guardarDatos();
   return datos.catalogo;
+};
+
+/* ---------- pedidos de la web ---------- */
+
+const enviarPedidoPanel = async (pedido) => {
+  const panel = datos.panel || {};
+  if (!panel.url || !panel.token) throw new Error("panel_no");
+  const base = String(panel.url).replace(/\/+$/, "");
+  let respuesta;
+  try {
+    respuesta = await fetch(`${base}/api/web/pedido`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${panel.token}`,
+        "Content-Type": "application/json",
+        "User-Agent": UA,
+      },
+      body: JSON.stringify(pedido),
+      signal: AbortSignal.timeout(30000),
+    });
+  } catch (_) {
+    throw new Error("conexion");
+  }
+  if (respuesta.status === 401) throw new Error("token");
+  const datosPanel = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok || !datosPanel.ok) {
+    throw new Error(datosPanel.error || "panel");
+  }
+  return datosPanel;
 };
 
 /* ---------- estáticos ---------- */
@@ -2759,6 +2808,85 @@ const manejar = async (req, res) => {
     return;
   }
 
+  // pedido del carrito público
+  if (ruta === "/carrito/pedido" && metodo === "POST") {
+    let cuerpo;
+    try {
+      cuerpo = JSON.parse(await leerCuerpo(req, 30000));
+    } catch (_) {
+      responderJson(req, res, 400, { error: "datos" });
+      return;
+    }
+    const cliente = cuerpo && cuerpo.cliente ? cuerpo.cliente : {};
+    const nombre = String(cliente.nombre || "").trim().slice(0, 100);
+    const ciudad = String(cliente.ciudad || "").trim().slice(0, 80);
+    const direccion = String(cliente.direccion || "").trim().slice(0, 200);
+    const telefono = String(cliente.telefono || "").trim().slice(0, 30);
+    const digitos = telefono.replace(/\D/g, "");
+    if (!nombre || !ciudad || !direccion || digitos.length < 7) {
+      responderJson(req, res, 400, { error: "datos" });
+      return;
+    }
+    const items = Array.isArray(cuerpo.items) ? cuerpo.items : [];
+    if (!items.length) {
+      responderJson(req, res, 400, { error: "vacio" });
+      return;
+    }
+    const catalogo = productosCatalogo();
+    const lineas = [];
+    let total = 0;
+    for (const item of items) {
+      const referencia = String(item.referencia || "");
+      const cantidad = Math.max(0, Math.floor(Number(item.cantidad || 0)));
+      if (!referencia || cantidad <= 0) continue;
+      const producto = catalogo.find(
+        (p) => String(p.referencia || "") === referencia
+      );
+      if (!producto) {
+        responderJson(req, res, 409, { error: "producto" });
+        return;
+      }
+      if (cantidad > Number(producto.existencia || 0)) {
+        responderJson(req, res, 409, {
+          error: "existencia",
+          producto: producto.nombre,
+        });
+        return;
+      }
+      const precio =
+        producto.precio == null ? 0 : Number(producto.precio);
+      total += precio * cantidad;
+      lineas.push({ codigo: referencia, cantidad });
+    }
+    if (!lineas.length) {
+      responderJson(req, res, 400, { error: "vacio" });
+      return;
+    }
+    const minimo = webConfig().monto_minimo;
+    if (minimo > 0 && total < minimo) {
+      responderJson(req, res, 400, { error: "minimo", minimo });
+      return;
+    }
+    try {
+      const respuesta = await enviarPedidoPanel({
+        cliente: { nombre, ciudad, direccion, telefono },
+        items: lineas,
+        uuid: String(cuerpo.uuid || crypto.randomUUID()).slice(0, 60),
+      });
+      responderJson(req, res, 200, {
+        ok: true,
+        numero: respuesta.numero,
+        total: respuesta.total,
+      });
+    } catch (e) {
+      const codigo = ["panel_no", "token", "conexion"].includes(e.message)
+        ? e.message
+        : "panel";
+      responderJson(req, res, 502, { error: codigo });
+    }
+    return;
+  }
+
   // páginas públicas
   if (metodo !== "GET" && metodo !== "HEAD") {
     responder(req, res, 405, "text/plain; charset=utf-8", "Método no permitido");
@@ -2783,6 +2911,11 @@ const manejar = async (req, res) => {
       titulo: "Categorías — Baruj Cosmetics",
       descripcion:
         "Todas las categorías de Baruj Cosmetics: belleza, uñas, cosméticos y más.",
+    },
+    "/carrito": {
+      vista: "carrito",
+      titulo: "Carrito — Baruj Cosmetics",
+      descripcion: "Revisa tu pedido y envíalo a Baruj Cosmetics.",
     },
     "/nosotros": {
       vista: "nosotros",
