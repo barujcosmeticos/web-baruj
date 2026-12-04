@@ -386,6 +386,9 @@
               <span class="producto__texto">
                 <span class="producto__categoria">${escapar(categoria)}</span>
                 <span class="producto__nombre">${escapar(p.nombre)}</span>
+                ${p.referencia
+                  ? `<span class="producto__referencia">Ref. ${escapar(p.referencia)}</span>`
+                  : ""}
                 <span class="producto__precio">${escapar(precio)}</span>
                 <span class="producto__ver">Ver detalles ${icono("flecha")}</span>
               </span>
@@ -704,6 +707,7 @@
   const fichaMedia = $("#ficha-media");
   const fichaCategoria = $("#ficha-categoria");
   const fichaNombre = $("#ficha-nombre");
+  const fichaReferencia = $("#ficha-referencia");
   const fichaDescripcion = $("#ficha-descripcion");
   const fichaPrecio = $("#ficha-precio");
   const fichaCta = $("#ficha-whatsapp");
@@ -721,6 +725,12 @@
       : icono(producto.icono);
     fichaCategoria.textContent = categoria;
     fichaNombre.textContent = producto.nombre;
+    if (fichaReferencia) {
+      fichaReferencia.textContent = producto.referencia
+        ? `Ref. ${producto.referencia}`
+        : "";
+      fichaReferencia.hidden = !producto.referencia;
+    }
     fichaDescripcion.textContent = producto.descripcion;
     fichaPrecio.textContent =
       producto.precio == null

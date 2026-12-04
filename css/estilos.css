@@ -840,6 +840,16 @@ button, input, select { font: inherit; color: inherit; }
   font-weight: 700;
   line-height: 1.35;
 }
+.producto__referencia {
+  display: block;
+  margin-top: .2rem;
+  overflow: hidden;
+  color: var(--tinta-suave);
+  font-size: .7rem;
+  letter-spacing: .02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .producto__precio {
   display: block;
   margin-top: .35rem;
@@ -1191,6 +1201,13 @@ button, input, select { font: inherit; color: inherit; }
   font-size: .76rem;
   font-weight: 700;
   color: var(--rosa-oscuro);
+}
+.ficha__referencia {
+  margin-top: .25rem;
+  overflow-wrap: anywhere;
+  color: var(--tinta-suave);
+  font-size: .76rem;
+  letter-spacing: .02em;
 }
 .ficha__cuerpo h3 {
   margin-top: .2rem;
