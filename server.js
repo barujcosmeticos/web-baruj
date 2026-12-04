@@ -3016,13 +3016,14 @@ setInterval(() => {
   }
 }, VENTANA).unref();
 
-// Espejo del catálogo: al arrancar y cada 30 minutos.
+// Espejo del catálogo: al arrancar y cada 5 minutos. Es liviano y hace que
+// un producto oculto desde el panel desaparezca rápido de la tienda.
 setTimeout(() => {
   sincronizarCatalogo().catch(() => {});
 }, 5000).unref();
 setInterval(() => {
   sincronizarCatalogo().catch(() => {});
-}, 30 * 60 * 1000).unref();
+}, 5 * 60 * 1000).unref();
 
 servidor.listen(PUERTO, () => {
   console.log(`Baruj Cosmetics en http://localhost:${PUERTO}`);

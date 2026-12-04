@@ -304,15 +304,50 @@
         aria-pressed="${estado.categoria === o.id}">${escapar(o.nombre)}</button>`
       )
       .join("");
+
+    const flotante = $("#categorias-flotantes");
+    if (flotante) {
+      flotante.innerHTML =
+        '<span class="categoria-flotante__titulo">Categorías</span>' +
+        opciones
+          .map(
+            (o) => `
+        <button class="categoria-flotante" type="button"
+          data-filtro="${escapar(o.id)}"
+          aria-pressed="${estado.categoria === o.id}">${escapar(
+            o.nombre
+          )}</button>`
+          )
+          .join("");
+    }
   };
 
   const marcarChips = () => {
-    $$("#chips .chip").forEach((chip) => {
-      chip.setAttribute(
-        "aria-pressed",
-        String(chip.dataset.filtro === estado.categoria)
-      );
-    });
+    $$("#chips .chip, #categorias-flotantes .categoria-flotante").forEach(
+      (chip) => {
+        chip.setAttribute(
+          "aria-pressed",
+          String(chip.dataset.filtro === estado.categoria)
+        );
+      }
+    );
+  };
+
+  const iniciarCategoriasFlotantes = () => {
+    const chips = $("#chips");
+    const flotante = $("#categorias-flotantes");
+    if (!chips || !flotante || !("IntersectionObserver" in window)) return;
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        // aparece solo cuando la fila de categorías ya quedó arriba,
+        // fuera de la vista.
+        flotante.hidden = !(
+          !entrada.isIntersecting && entrada.boundingClientRect.top < 0
+        );
+      },
+      { threshold: 0 }
+    );
+    observador.observe(chips);
   };
 
   /* ---------- catálogo ---------- */
@@ -789,6 +824,17 @@
       });
     }
 
+    const flotante = $("#categorias-flotantes");
+    if (flotante) {
+      flotante.addEventListener("click", (evento) => {
+        const boton = evento.target.closest(".categoria-flotante");
+        if (!boton) return;
+        estado.categoria = boton.dataset.filtro;
+        marcarChips();
+        pintarProductos();
+      });
+    }
+
     const buscar = $("#buscar");
     if (buscar) {
       let temporizador;
@@ -1098,6 +1144,7 @@
   pintarChips();
   pintarProductos();
   inicializarEventos();
+  iniciarCategoriasFlotantes();
   fichaDesdeHash();
   aplicarAnimaciones(animaciones, false);
   iniciarProgreso();
