@@ -327,6 +327,7 @@
       const categoria = categoriaPorId[p.categoria]?.nombre || "";
       return (
         normalizar(p.nombre).includes(q) ||
+        normalizar(p.referencia).includes(q) ||
         normalizar(categoria).includes(q) ||
         normalizar(p.descripcion).includes(q)
       );
