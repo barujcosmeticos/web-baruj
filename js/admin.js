@@ -172,6 +172,9 @@
     casilla.addEventListener("change", async () => {
       const marcado = casilla.checked;
       pintar();
+      // FormData ignora los controles deshabilitados: hay que armarlo antes
+      // de bloquear la casilla, o el POST siempre llega como "oculta".
+      const cuerpo = new URLSearchParams(new FormData(form));
       casilla.disabled = true;
       try {
         const respuesta = await fetch(`${form.action}?ajax=1`, {
@@ -179,7 +182,7 @@
           headers: {
             "Content-Type": "application/x-www-form-urlencoded",
           },
-          body: new URLSearchParams(new FormData(form)),
+          body: cuerpo,
         });
         const tipo = respuesta.headers.get("content-type") || "";
         if (tipo.includes("text/html")) {
