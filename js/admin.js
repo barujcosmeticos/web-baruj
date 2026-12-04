@@ -181,6 +181,11 @@
           },
           body: new URLSearchParams(new FormData(form)),
         });
+        const tipo = respuesta.headers.get("content-type") || "";
+        if (tipo.includes("text/html")) {
+          window.location.href = "/entrar";
+          return;
+        }
         const datos = await respuesta.json().catch(() => ({}));
         if (respuesta.status === 401) {
           window.location.href = "/entrar";
@@ -189,6 +194,46 @@
         if (!(respuesta.ok && datos.ok)) {
           casilla.checked = !marcado;
           pintar();
+        } else {
+          const tarjeta = form.closest("[data-categoria-card]");
+          const visibles = document.querySelector("[data-categorias-visibles]");
+          const ocultas = document.querySelector("[data-categorias-ocultas]");
+          const listaOcultas = document.querySelector(
+            "[data-categorias-ocultas-lista]"
+          );
+          if (tarjeta && visibles && ocultas && listaOcultas) {
+            const destino = marcado ? visibles : listaOcultas;
+            if (tarjeta.parentElement !== destino) {
+              const vacio = destino.querySelector("[data-categorias-vacio]");
+              if (vacio) vacio.remove();
+              destino.appendChild(tarjeta);
+            }
+            tarjeta.dataset.visible = marcado ? "1" : "0";
+
+            const totalOcultas = listaOcultas.querySelectorAll(
+              "[data-categoria-card]"
+            ).length;
+            const cuenta = document.querySelector("[data-ocultas-cuenta]");
+            if (cuenta) cuenta.textContent = String(totalOcultas);
+            ocultas.hidden = totalOcultas === 0;
+            if (totalOcultas === 0) {
+              ocultas.open = false;
+            } else if (!marcado) {
+              ocultas.open = true;
+            }
+
+            if (
+              !visibles.querySelector("[data-categoria-card]") &&
+              !visibles.querySelector("[data-categorias-vacio]")
+            ) {
+              const aviso = document.createElement("p");
+              aviso.className = "admin__sub";
+              aviso.dataset.categoriasVacio = "";
+              aviso.textContent =
+                "No hay categorías visibles. Activa alguna desde «Categorías ocultas».";
+              visibles.appendChild(aviso);
+            }
+          }
         }
       } catch (_) {
         casilla.checked = !marcado;

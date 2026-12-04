@@ -1075,7 +1075,9 @@ const pagina = (req, res, vistaNombre, { titulo, descripcion, activo, sesion }) 
           : "null"
         : "null",
   });
-  responder(req, res, 200, MIME[".html"], html, { "Cache-Control": "no-cache" });
+  responder(req, res, 200, MIME[".html"], html, {
+    "Cache-Control": "no-store, max-age=0",
+  });
 };
 
 const paginaSimple = (req, res, vistaNombre, variables) => {
@@ -1608,22 +1610,21 @@ const productosBloqueHTML = () => {
     });
   const conFoto = refs.filter((r) => r.f).length;
   const refsJson = JSON.stringify(refs).replace(/</g, "\\u003c");
-  const filas = lista.length
-    ? lista
-        .map((c, posicion) => {
-          const codigo = escapar(c.codigo);
-          const nombre = escapar(c.nombre);
-          const detalle = escapar(c.detalle || "");
-          const id = claveFoto(c.codigo);
-          const foto = fotoCategoria(c);
-          const visible = c.visible === true;
-          const cuenta = productos.filter(
-            (p) => String(p.categoria || "") === String(c.codigo || "")
-          ).length;
-          const miniatura = foto
-            ? `<img class="admin__categoria-img" src="${foto}" alt="" width="88" height="88" loading="lazy" decoding="async">`
-            : '<span class="admin__categoria-img admin__categoria-img--vacia">Sin foto</span>';
-          return `<article class="admin__categoria" data-codigo="${codigo}">
+  const tarjetaCategoria = (c, posicion) => {
+    const codigo = escapar(c.codigo);
+    const nombre = escapar(c.nombre);
+    const detalle = escapar(c.detalle || "");
+    const id = claveFoto(c.codigo);
+    const foto = fotoCategoria(c);
+    const visible = c.visible === true;
+    const cuenta = productos.filter(
+      (p) => String(p.categoria || "") === String(c.codigo || "")
+    ).length;
+    const miniatura = foto
+      ? `<img class="admin__categoria-img" src="${foto}" alt="" width="88" height="88" loading="lazy" decoding="async">`
+      : '<span class="admin__categoria-img admin__categoria-img--vacia">Sin foto</span>';
+    return `<article class="admin__categoria" data-codigo="${codigo}"
+              data-categoria-card data-visible="${visible ? 1 : 0}">
             <div class="admin__categoria-media">${miniatura}</div>
             <div class="admin__categoria-datos">
               <strong>${nombre}</strong>
@@ -1709,9 +1710,39 @@ const productosBloqueHTML = () => {
               </form>
             </div>
           </article>`;
-        })
-        .join("")
-    : '<p class="admin__sub">Aún no hay categorías sincronizadas. Usa «Sincronizar ahora».</p>';
+  };
+
+  const visiblesCat = lista
+    .map((c, posicion) => ({ c, posicion }))
+    .filter(({ c }) => c.visible === true);
+  const ocultasCat = lista
+    .map((c, posicion) => ({ c, posicion }))
+    .filter(({ c }) => c.visible !== true);
+  const filasVisibles = visiblesCat
+    .map(({ c, posicion }) => tarjetaCategoria(c, posicion))
+    .join("");
+  const filasOcultas = ocultasCat
+    .map(({ c, posicion }) => tarjetaCategoria(c, posicion))
+    .join("");
+  const bloqueVisibles = filasVisibles
+    ? filasVisibles
+    : '<p class="admin__sub" data-categorias-vacio>No hay categorías visibles. Activa alguna desde «Categorías ocultas».</p>';
+  const bloqueOcultas = `<details class="admin__categorias-ocultas"
+              data-categorias-ocultas ${ocultasCat.length ? "" : "hidden"}>
+            <summary>
+              <span>Categorías ocultas</span>
+              <span class="admin__ocultas-cuenta" data-ocultas-cuenta>${
+                ocultasCat.length
+              }</span>
+            </summary>
+            <p class="admin__sub">
+              Estas categorías y sus productos no se muestran en la tienda.
+              Activa una para publicarla en el carrusel.
+            </p>
+            <div class="admin__categorias" data-categorias-ocultas-lista>${
+              filasOcultas
+            }</div>
+          </details>`;
 
   return `<section class="admin__bloque" aria-labelledby="productos-titulo">
         <h2 id="productos-titulo">Productos</h2>
@@ -1754,7 +1785,8 @@ const productosBloqueHTML = () => {
           </p>
         </form>
 
-        <div class="admin__categorias">${filas}</div>
+        <div class="admin__categorias" data-categorias-visibles>${bloqueVisibles}</div>
+        ${bloqueOcultas}
 
         <div class="admin__productos">
           <h3>Productos de la tienda</h3>
@@ -2555,6 +2587,9 @@ const manejar = async (req, res) => {
     }
     categoria.visible = visible;
     guardarDatos();
+    console.log(
+      `Categoría ${codigo}: ${visible ? "visible" : "oculta"} en la tienda`
+    );
     if (url.searchParams.get("ajax") === "1") {
       responderJson(req, res, 200, { ok: true, visible });
       return;
