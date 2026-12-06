@@ -969,6 +969,25 @@
     }));
   };
 
+  /* html2canvas 1.4.1 no respeta object-fit: calculamos el recorte "cover"
+     de la foto dentro del área de 820 x 880 (el pie ocupa los 120 restantes). */
+  const ajustarFotoProductoPdf = (contenedor) => {
+    const ANCHO = 820;
+    const ALTO = 880;
+    contenedor.querySelectorAll(".pdf-producto .pdf-foto").forEach((imagen) => {
+      const anchoNatural = imagen.naturalWidth;
+      const altoNatural = imagen.naturalHeight;
+      if (!anchoNatural || !altoNatural) return;
+      const escala = Math.max(ANCHO / anchoNatural, ALTO / altoNatural);
+      const ancho = Math.round(anchoNatural * escala);
+      const alto = Math.round(altoNatural * escala);
+      imagen.style.width = ancho + "px";
+      imagen.style.height = alto + "px";
+      imagen.style.left = Math.round((ANCHO - ancho) / 2) + "px";
+      imagen.style.top = Math.round((ALTO - alto) / 2) + "px";
+    });
+  };
+
   const generarPdfCategoria = async (boton) => {
     const codigo = String(boton.dataset.codigo || "");
     const nombre = String(boton.dataset.nombre || "");
@@ -1019,6 +1038,7 @@
     document.body.appendChild(contenedor);
     try {
       await esperarImagenes(contenedor);
+      ajustarFotoProductoPdf(contenedor);
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({
