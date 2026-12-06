@@ -941,3 +941,30 @@
   .admin__hero-controles .admin__escala,
   .admin__hero-controles #hero-reset { display: none; }
 }
+
+/* ---------- PDF por categoría ---------- */
+.admin__pdf-categoria {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+  margin-top: .35rem;
+  padding-top: .65rem;
+  border-top: 1px dashed var(--borde);
+}
+.admin__pdf-categoria > .admin__sub {
+  flex: 1 1 100%;
+  margin: 0 0 .1rem;
+}
+.admin__pdf-portada {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+  margin: 0;
+}
+.admin__pdf-portada .admin__sub { margin: 0; }
+.admin__pdf-portada [data-pdf-portada-nombre] {
+  font-size: .78rem;
+}

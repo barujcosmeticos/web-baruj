@@ -43,6 +43,8 @@
     contexto.drawImage(imagen, sx, sy, sw, sh, 0, 0, lienzo.width, lienzo.height);
   };
 
+  let REFS_CATALOGO = [];
+
   /* Categorías: recorte cuadrado de hasta 900 px en WebP. */
   const optimizarCategoria = async (file) => {
     const imagen = await cargarImagen(file);
@@ -80,6 +82,22 @@
     return (
       (await aBlob(lienzo, "image/webp", 0.82)) ||
       (await aBlob(lienzo, "image/jpeg", 0.85))
+    );
+  };
+
+  /* Página 1 del PDF: imagen completa, hasta 1400 px de lado mayor. */
+  const optimizarPortadaPdf = async (file) => {
+    const imagen = await cargarImagen(file);
+    const ancho = imagen.width || imagen.naturalWidth;
+    const alto = imagen.height || imagen.naturalHeight;
+    const escala = Math.min(1, 1400 / Math.max(ancho, alto));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.max(1, Math.round(ancho * escala));
+    lienzo.height = Math.max(1, Math.round(alto * escala));
+    dibujar(imagen, lienzo, 0, 0, ancho, alto);
+    return (
+      (await aBlob(lienzo, "image/webp", 0.84)) ||
+      (await aBlob(lienzo, "image/jpeg", 0.86))
     );
   };
 
@@ -435,6 +453,7 @@
     } catch (_) {
       refs = [];
     }
+    REFS_CATALOGO = refs;
 
     const exactas = new Map();
     const compactas = new Map();
@@ -915,6 +934,163 @@
     }
   }
 
+  /* ---------- PDF por categoría ---------- */
+
+  const escaparPdf = (texto) => String(texto ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+
+  const precioPdf = new Intl.NumberFormat("es-CO", {
+    style: "currency", currency: "COP", maximumFractionDigits: 0
+  });
+
+  const iconoPdf = (tipo) => {
+    if (tipo === "ref") return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>';
+    if (tipo === "desc") return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v5h4M9 12h6M9 16h6"/></svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.5c0-1.3-1.3-2.4-3-2.4s-3 1-3 2.2c0 3.1 6 1.7 6 4.7 0 1.3-1.3 2.3-3 2.3s-3-1.1-3-2.4"/></svg>';
+  };
+
+  const sinCategoriaPdf = (texto, categoria) => {
+    const palabras = String(categoria || "").split(/[\s-]+/)
+      .filter(Boolean)
+      .map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    if (!palabras.length) return String(texto || "");
+    const prefijo = new RegExp("^" + palabras.join("[\\s-]+") + "[\\s-]+", "i");
+    return String(texto || "").replace(prefijo, "").trim() || String(texto || "");
+  };
+
+  const esperarImagenes = async (contenedor) => {
+    await Promise.all([...contenedor.querySelectorAll("img")].map((img) => {
+      if (img.complete && img.naturalWidth) return Promise.resolve();
+      return new Promise((resolver) => {
+        img.addEventListener("load", resolver, { once: true });
+        img.addEventListener("error", resolver, { once: true });
+      });
+    }));
+  };
+
+  const generarPdfCategoria = async (boton) => {
+    const codigo = String(boton.dataset.codigo || "");
+    const nombre = String(boton.dataset.nombre || "");
+    const portada = String(boton.dataset.portada || "");
+    if (!portada) {
+      window.alert("Primero sube la página 1 de esta categoría.");
+      return;
+    }
+    if (!window.html2canvas || !window.jspdf) {
+      window.alert("No se cargaron las librerías para generar el PDF. Recarga la página.");
+      return;
+    }
+    const textoOriginal = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = "Generando…";
+    const contenedor = document.createElement("div");
+    contenedor.className = "pdf-pages";
+    contenedor.innerHTML = `
+      <section class="pdf-page"><img class="pdf-full" src="${escaparPdf(portada)}" alt=""></section>
+      <section class="pdf-page"><img class="pdf-full" src="/assets/pdf/pagina-2.png" alt=""></section>
+      ${REFS_CATALOGO.filter((r) => String(r.cat) === codigo && r.pub === true).map((r) => {
+        const descripcion = sinCategoriaPdf(r.t || "", nombre);
+        const precio = r.pr == null ? "Precio por WhatsApp" : precioPdf.format(Number(r.pr) || 0);
+        const imagen = r.img || "/assets/pdf/sin-foto.jpg";
+        return `
+          <section class="pdf-page pdf-producto">
+            <img class="pdf-foto" src="${escaparPdf(imagen)}" alt="">
+            <div class="pdf-marca">
+              <img src="/assets/pdf/logo.png" alt="">
+              <span>BARUJ <b>COSMETICS</b></span>
+            </div>
+            <div class="pdf-pie">
+              <div class="pdf-pie-item">
+                <span class="pdf-pie-icono">${iconoPdf("ref")}</span>
+                <div class="pdf-pie-texto"><span>Referencia</span><strong>${escaparPdf(r.r)}</strong></div>
+              </div>
+              <div class="pdf-pie-item">
+                <span class="pdf-pie-icono">${iconoPdf("desc")}</span>
+                <div class="pdf-pie-texto"><span>Descripción</span><strong class="pdf-desc">${escaparPdf(descripcion)}</strong></div>
+              </div>
+              <div class="pdf-pie-item">
+                <span class="pdf-pie-icono">${iconoPdf("precio")}</span>
+                <div class="pdf-pie-texto"><span>Precio</span><strong>${escaparPdf(precio)}</strong></div>
+              </div>
+            </div>
+          </section>`;
+      }).join("")}`;
+    document.body.appendChild(contenedor);
+    try {
+      await esperarImagenes(contenedor);
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({
+        orientation: "portrait", unit: "px", format: [820, 1000],
+        hotfixes: ["px_scaling"]
+      });
+      let primera = true;
+      for (const pagina of contenedor.querySelectorAll(".pdf-page")) {
+        const lienzo = await window.html2canvas(pagina, {
+          scale: 2, useCORS: true, backgroundColor: "#fffaf7",
+          logging: false, width: 820, height: 1000,
+          windowWidth: 820, windowHeight: 1000
+        });
+        const imagen = lienzo.toDataURL("image/jpeg", 0.9);
+        if (!primera) pdf.addPage([820, 1000], "portrait");
+        pdf.addImage(imagen, "JPEG", 0, 0, 820, 1000);
+        primera = false;
+      }
+      const archivo = String(nombre || "categoria")
+        .normalize("NFD").replace(/[̀-ͯ]/g, "")
+        .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      pdf.save(`catalogo-${archivo || "categoria"}.pdf`);
+    } catch (e) {
+      window.alert("No se pudo generar el PDF. Intenta de nuevo.");
+    } finally {
+      contenedor.remove();
+      boton.disabled = false;
+      boton.textContent = textoOriginal;
+    }
+  };
+
+  document.querySelectorAll("form[data-pdf-portada]").forEach((form) => {
+    const input = form.querySelector("[data-pdf-portada-input]");
+    const nombre = form.querySelector("[data-pdf-portada-nombre]");
+    const estado = form.querySelector("[data-pdf-portada-estado]");
+    const boton = form.parentElement.querySelector("[data-pdf-generar]");
+    if (!input) return;
+    form.addEventListener("submit", (evento) => evento.preventDefault());
+    input.addEventListener("change", async () => {
+      const archivo = input.files && input.files[0];
+      if (!archivo) return;
+      if (estado) estado.textContent = "Subiendo…";
+      input.disabled = true;
+      try {
+        const blob = await optimizarPortadaPdf(archivo);
+        const respuesta = await fetch(
+          `/admin/categorias/pdf?codigo=${encodeURIComponent(form.dataset.codigo || "")}`,
+          { method: "POST", headers: { "Content-Type": blob.type || "application/octet-stream" }, body: blob }
+        );
+        const tipo = respuesta.headers.get("content-type") || "";
+        if (tipo.includes("text/html")) {
+          window.location.href = "/entrar";
+          return;
+        }
+        const datos = await respuesta.json().catch(() => ({}));
+        if (!respuesta.ok || !datos.ok) throw new Error(datos.error || "No se pudo subir.");
+        if (nombre) nombre.textContent = "Página 1 cargada";
+        if (boton) boton.dataset.portada = datos.imagen;
+        if (estado) estado.textContent = "Guardada.";
+      } catch (e) {
+        if (estado) estado.textContent = String(e.message || "No se pudo subir.");
+      } finally {
+        input.disabled = false;
+      }
+    });
+  });
+
+  window.__adminPdfReady = true;
+  document.querySelectorAll("[data-pdf-generar]").forEach((boton) => {
+    boton.addEventListener("click", () => generarPdfCategoria(boton));
+  });
+
   const img = document.getElementById("hero-img");
   const vacio = document.getElementById("hero-vacio");
   const archivo = document.getElementById("hero-archivo");
@@ -1203,4 +1379,6 @@
       quitar.disabled = false;
     }
   });
+
+
 })();

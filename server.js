@@ -723,6 +723,40 @@ const fotoCategoria = (categoria) => {
   return `/media/categorias/${nombre}?v=${Math.floor(info.mtimeMs)}`;
 };
 
+/* ---------- página 1 del PDF por categoría ---------- */
+
+const CARPETA_PDF_CATEGORIAS = path.join(DATOS_DIR, "pdf-categorias");
+
+const portadaPdf = (codigo) => {
+  const clave = claveFoto(codigo);
+  for (const extension of ["webp", "png", "jpg", "jpeg"]) {
+    const nombre = `pdf-${clave}.${extension}`;
+    const ruta = path.join(CARPETA_PDF_CATEGORIAS, nombre);
+    if (!fs.existsSync(ruta)) continue;
+    const info = fs.statSync(ruta);
+    return `/media/pdf-categorias/${nombre}?v=${Math.floor(info.mtimeMs)}`;
+  }
+  return "";
+};
+
+const guardarPortadaPdf = (codigo, bytes) => {
+  const extension = extensionImagen(bytes);
+  if (!extension) return "";
+  const clave = claveFoto(codigo);
+  fs.mkdirSync(CARPETA_PDF_CATEGORIAS, { recursive: true, mode: 0o700 });
+  const nombre = `pdf-${clave}.${extension}`;
+  const destino = path.join(CARPETA_PDF_CATEGORIAS, nombre);
+  const temporal = destino + ".tmp";
+  fs.writeFileSync(temporal, bytes, { mode: 0o600 });
+  fs.renameSync(temporal, destino);
+  for (const otra of ["webp", "png", "jpg", "jpeg"]) {
+    const anterior = `pdf-${clave}.${otra}`;
+    if (anterior === nombre) continue;
+    try { fs.unlinkSync(path.join(CARPETA_PDF_CATEGORIAS, anterior)); } catch (_) {}
+  }
+  return `/media/pdf-categorias/${nombre}?v=${Math.floor(Date.now())}`;
+};
+
 const borrarFotoCategoria = (clave, conservar = "") => {
   for (const extension of ["webp", "png", "jpg", "jpeg"]) {
     const nombre = `cat-${clave}.${extension}`;
@@ -1590,6 +1624,9 @@ const productosBloqueHTML = () => {
   const minimo = minimoExistencia();
   const ocultos = productosOcultos();
   const destacados = productosDestacados();
+  const publicos = new Set(
+    productosPublicos().map((p) => normalizarRef(p.referencia))
+  );
   const refs = productos
     .filter((p) => p.referencia)
     .map((p) => {
@@ -1602,10 +1639,12 @@ const productosBloqueHTML = () => {
         f: Boolean(foto),
         img: foto,
         t: String(p.nombre || ""),
+        pr: p.precio == null || p.precio === "" ? null : Number(p.precio),
         cat: String(p.categoria || ""),
         e: Number(p.existencia || 0),
         o: ocultos.has(normal),
         d: destacados.has(normal),
+        pub: publicos.has(normal),
       };
     });
   const conFoto = refs.filter((r) => r.f).length;
@@ -1616,6 +1655,7 @@ const productosBloqueHTML = () => {
     const detalle = escapar(c.detalle || "");
     const id = claveFoto(c.codigo);
     const foto = fotoCategoria(c);
+    const portada = portadaPdf(c.codigo);
     const visible = c.visible === true;
     const cuenta = productos.filter(
       (p) => String(p.categoria || "") === String(c.codigo || "")
@@ -1708,6 +1748,25 @@ const productosBloqueHTML = () => {
                 <input type="hidden" name="codigo" value="${codigo}">
                 <button class="admin__enlace" type="submit">Quitar foto</button>
               </form>
+              <div class="admin__pdf-categoria">
+                <p class="admin__sub"><strong>PDF de la categoría</strong></p>
+                <form class="admin__pdf-portada" data-pdf-portada data-codigo="${codigo}">
+                  <input id="pdf-${id}" type="file" data-pdf-portada-input
+                         accept="image/jpeg,image/png,image/webp"
+                         class="admin__archivo-input">
+                  <label class="boton boton--contorno boton--compacto"
+                         for="pdf-${id}">Subir página 1</label>
+                  <span class="admin__sub" data-pdf-portada-nombre>${
+                    portada ? "Página 1 cargada" : "Sin página 1"
+                  }</span>
+                  <p class="admin__sub" data-pdf-portada-estado role="status"></p>
+                </form>
+                <button type="button" class="boton boton--rosa boton--compacto"
+                        data-pdf-generar data-codigo="${codigo}"
+                        data-nombre="${nombre}" data-portada="${escapar(portada)}">
+                  Generar PDF
+                </button>
+              </div>
             </div>
           </article>`;
   };
@@ -1995,6 +2054,20 @@ const manejar = async (req, res) => {
       return;
     }
     servirArchivo(req, res, path.join(DATOS_DIR, "categorias", nombre));
+    return;
+  }
+
+  if (ruta.startsWith("/media/pdf-categorias/")) {
+    if (metodo !== "GET" && metodo !== "HEAD") {
+      responder(req, res, 405, "text/plain; charset=utf-8", "Método no permitido");
+      return;
+    }
+    const nombre = ruta.slice("/media/pdf-categorias/".length);
+    if (!/^pdf-[a-f0-9]{12}\.(webp|png|jpg|jpeg)$/i.test(nombre)) {
+      responder(req, res, 404, "text/plain; charset=utf-8", "No encontrado");
+      return;
+    }
+    servirArchivo(req, res, path.join(CARPETA_PDF_CATEGORIAS, nombre));
     return;
   }
 
@@ -2628,6 +2701,36 @@ const manejar = async (req, res) => {
     categoria.foto = nombre;
     guardarDatos();
     responderJson(req, res, 200, { ok: true, foto: fotoCategoria(categoria) });
+    return;
+  }
+
+  if (ruta === "/admin/categorias/pdf" && metodo === "POST") {
+    if (!puedeCategorias) {
+      responderJson(req, res, 401, { error: "sesion" });
+      return;
+    }
+    const codigo = String(url.searchParams.get("codigo") || "");
+    if (!categoriaPorCodigo(codigo)) {
+      responderJson(req, res, 404, { error: "categoria" });
+      return;
+    }
+    let bytes = Buffer.alloc(0);
+    try {
+      bytes = await leerBinario(req, MAX_CATEGORIA);
+    } catch (_) {
+      responderJson(req, res, 413, { error: "imagen" });
+      return;
+    }
+    if (!bytes.length || !extensionImagen(bytes)) {
+      responderJson(req, res, 400, { error: "imagen" });
+      return;
+    }
+    const imagen = guardarPortadaPdf(codigo, bytes);
+    if (!imagen) {
+      responderJson(req, res, 400, { error: "imagen" });
+      return;
+    }
+    responderJson(req, res, 200, { ok: true, imagen });
     return;
   }
 
