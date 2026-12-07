@@ -1751,11 +1751,15 @@ const productosBloqueHTML = () => {
               <div class="admin__pdf-categoria">
                 <p class="admin__sub"><strong>PDF de la categoría</strong></p>
                 <form class="admin__pdf-portada" data-pdf-portada data-codigo="${codigo}">
+                  ${portada ? `<span class="admin__pdf-portada-mini"><img src="${escapar(portada)}" alt=""></span>` : ""}
                   <input id="pdf-${id}" type="file" data-pdf-portada-input
                          accept="image/jpeg,image/png,image/webp"
                          class="admin__archivo-input">
                   <label class="boton boton--contorno boton--compacto"
-                         for="pdf-${id}">Subir página 1</label>
+                         data-pdf-portada-boton
+                         for="pdf-${id}">${
+                           portada ? "Cambiar página 1" : "Subir página 1"
+                         }</label>
                   <span class="admin__sub" data-pdf-portada-nombre>${
                     portada ? "Página 1 cargada" : "Sin página 1"
                   }</span>

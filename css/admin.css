@@ -968,3 +968,19 @@
 .admin__pdf-portada [data-pdf-portada-nombre] {
   font-size: .78rem;
 }
+.admin__pdf-portada-mini {
+  flex: none;
+  display: inline-flex;
+  width: 42px;
+  height: 51px;
+  overflow: hidden;
+  border: 1px solid var(--borde);
+  border-radius: 4px;
+  background: #fff;
+}
+.admin__pdf-portada-mini img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

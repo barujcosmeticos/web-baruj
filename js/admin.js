@@ -1074,6 +1074,7 @@
     const input = form.querySelector("[data-pdf-portada-input]");
     const nombre = form.querySelector("[data-pdf-portada-nombre]");
     const estado = form.querySelector("[data-pdf-portada-estado]");
+    const etiqueta = form.querySelector("[data-pdf-portada-boton]");
     const boton = form.parentElement.querySelector("[data-pdf-generar]");
     if (!input) return;
     form.addEventListener("submit", (evento) => evento.preventDefault());
@@ -1096,6 +1097,16 @@
         const datos = await respuesta.json().catch(() => ({}));
         if (!respuesta.ok || !datos.ok) throw new Error(datos.error || "No se pudo subir.");
         if (nombre) nombre.textContent = "Página 1 cargada";
+        if (etiqueta) etiqueta.textContent = "Cambiar página 1";
+        let mini = form.querySelector(".admin__pdf-portada-mini");
+        if (!mini) {
+          mini = document.createElement("span");
+          mini.className = "admin__pdf-portada-mini";
+          mini.innerHTML = '<img alt="">';
+          form.insertBefore(mini, input);
+        }
+        const miniatura = mini.querySelector("img");
+        if (miniatura) miniatura.src = datos.imagen;
         if (boton) boton.dataset.portada = datos.imagen;
         if (estado) estado.textContent = "Guardada.";
       } catch (e) {
