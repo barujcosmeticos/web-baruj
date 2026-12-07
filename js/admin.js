@@ -1044,7 +1044,7 @@
     const ancho = (x1 - x0 + 1) / escala;
     const alto = (y1 - y0 + 1) / escala;
     // Si la foto ya ocupa casi todo, no se recorta.
-    if (ancho >= imagen.naturalWidth * 0.92 && alto >= imagen.naturalHeight * 0.92) return null;
+    if (ancho >= imagen.naturalWidth * 0.8 && alto >= imagen.naturalHeight * 0.8) return null;
     if (ancho < imagen.naturalWidth * 0.2 || alto < imagen.naturalHeight * 0.2) return null;
     // Se come 1 % del borde para quitar el halo blanco del recorte.
     const borde = Math.max(1, Math.round(Math.min(ancho, alto) * 0.01));
@@ -1187,8 +1187,8 @@
         h = recorte.alto;
       }
       const relacion = w / h;
-      if (relacion >= CAJA * 0.85 && relacion <= CAJA * 1.15) {
-        // Proporción parecida a la hoja: llena el área con recorte mínimo.
+      if (!recorte && relacion >= CAJA * 0.85 && relacion <= CAJA * 1.15) {
+        // Proporción parecida a la hoja y sin recorte: llena el área.
         const escala = Math.max(ANCHO / w, ALTO / h);
         colocar(imagen, Math.round(w * escala), Math.round(h * escala));
         continue;
