@@ -1110,25 +1110,11 @@
         /* si falla, se deja la foto recortada sin transparencia */
       }
     }
-    try {
-      return {
-        url: lienzo.toDataURL("image/webp", 0.88),
-        ancho,
-        alto,
-      };
-    } catch (_) {
-      return null;
-    }
+    return { lienzo, ancho, alto };
   };
 
-  /* Copia desenfocada de la foto para rellenar el área detrás. */
-  const fondoDifuminado = (imagen) => {
-    const ANCHO = 410;
-    const ALTO = 440;
-    const lienzo = document.createElement("canvas");
-    lienzo.width = ANCHO;
-    lienzo.height = ALTO;
-    const ctx = lienzo.getContext("2d");
+  /* Dibuja un fondo desenfocado de la misma foto en el contexto. */
+  const pintarFondo = (ctx, imagen, ANCHO, ALTO) => {
     ctx.fillStyle = "#f7e8ee";
     ctx.fillRect(0, 0, ANCHO, ALTO);
     // Se reduce a un tamaño mínimo y se vuelve a ampliar: queda un
@@ -1146,75 +1132,50 @@
     ctx.drawImage(peq, 0, 0, 28, 30, 0, 0, ANCHO, ALTO);
     ctx.fillStyle = "rgba(212, 77, 137, 0.16)";
     ctx.fillRect(0, 0, ANCHO, ALTO);
-    try {
-      return lienzo.toDataURL("image/jpeg", 0.72);
-    } catch (_) {
-      return "";
-    }
   };
 
   const ajustarFotoProductoPdf = async (contenedor) => {
     const ANCHO = 820;
     const ALTO = 880;
     const CAJA = ANCHO / ALTO;
-    const colocar = (imagen, ancho, alto) => {
-      imagen.style.width = ancho + "px";
-      imagen.style.height = alto + "px";
-      imagen.style.left = Math.round((ANCHO - ancho) / 2) + "px";
-      imagen.style.top = Math.round((ALTO - alto) / 2) + "px";
-    };
     for (const seccion of contenedor.querySelectorAll(".pdf-producto")) {
       const imagen = seccion.querySelector(".pdf-foto");
       if (!imagen || !imagen.naturalWidth || !imagen.naturalHeight) continue;
       const src = imagen.getAttribute("src") || "";
-      // El marcador "sin foto" se deja como estaba, para no recortar el texto.
-      if (src.includes("/assets/pdf/sin-foto.jpg")) {
-        const escala = Math.max(ANCHO / imagen.naturalWidth, ALTO / imagen.naturalHeight);
-        colocar(
-          imagen,
-          Math.round(imagen.naturalWidth * escala),
-          Math.round(imagen.naturalHeight * escala)
-        );
-        continue;
-      }
-      // Recorte del margen sobrante.
-      const recorte = recortarImagen(imagen, medirRecorte(imagen));
-      let w = imagen.naturalWidth;
-      let h = imagen.naturalHeight;
-      if (recorte) {
-        await cargarSrc(imagen, recorte.url);
-        w = recorte.ancho;
-        h = recorte.alto;
-      }
+      const marcador = src.includes("/assets/pdf/sin-foto.jpg");
+      const recorte = marcador ? null : recortarImagen(imagen, medirRecorte(imagen));
+      const fuente = recorte ? recorte.lienzo : imagen;
+      const w = recorte ? recorte.ancho : imagen.naturalWidth;
+      const h = recorte ? recorte.alto : imagen.naturalHeight;
       const relacion = w / h;
-      if (!recorte && relacion >= CAJA * 0.85 && relacion <= CAJA * 1.15) {
-        // Proporción parecida a la hoja y sin recorte: llena el área.
-        const escala = Math.max(ANCHO / w, ALTO / h);
-        colocar(imagen, Math.round(w * escala), Math.round(h * escala));
-        continue;
+      const llenar =
+        marcador ||
+        (!recorte && relacion >= CAJA * 0.85 && relacion <= CAJA * 1.15);
+      // La foto se compone en un lienzo exacto de 820 x 880: así la imagen
+      // final cubre siempre el área, sin depender de cómo el navegador
+      // aplique los tamaños al <img>.
+      const lienzo = document.createElement("canvas");
+      lienzo.width = ANCHO;
+      lienzo.height = ALTO;
+      const ctx = lienzo.getContext("2d");
+      if (!llenar) pintarFondo(ctx, imagen, ANCHO, ALTO);
+      const escala = llenar
+        ? Math.max(ANCHO / w, ALTO / h)
+        : Math.min(ANCHO / w, ALTO / h);
+      const ancho = w * escala;
+      const alto = h * escala;
+      ctx.drawImage(fuente, (ANCHO - ancho) / 2, (ALTO - alto) / 2, ancho, alto);
+      let url = "";
+      try {
+        url = lienzo.toDataURL("image/webp", 0.9);
+      } catch (_) {
+        url = "";
       }
-      // Foto más estrecha o más ancha: se muestra completa y los lados se
-      // rellenan con una copia desenfocada de la misma foto.
-      const urlFondo = fondoDifuminado(imagen);
-      if (urlFondo) {
-        let fondo = seccion.querySelector(".pdf-fondo");
-        if (!fondo) {
-          fondo = document.createElement("img");
-          fondo.className = "pdf-fondo";
-          fondo.alt = "";
-          seccion.insertBefore(fondo, seccion.firstChild);
-        }
-        await cargarSrc(fondo, urlFondo);
-        const ef = Math.max(ANCHO / fondo.naturalWidth, ALTO / fondo.naturalHeight);
-        const wf = Math.round(fondo.naturalWidth * ef);
-        const hf = Math.round(fondo.naturalHeight * ef);
-        fondo.style.width = wf + "px";
-        fondo.style.height = hf + "px";
-        fondo.style.left = Math.round((ANCHO - wf) / 2) + "px";
-        fondo.style.top = Math.round((ALTO - hf) / 2) + "px";
-      }
-      const escala = Math.min(ANCHO / w, ALTO / h);
-      colocar(imagen, Math.round(w * escala), Math.round(h * escala));
+      if (url) await cargarSrc(imagen, url);
+      imagen.style.width = ANCHO + "px";
+      imagen.style.height = ALTO + "px";
+      imagen.style.left = "0px";
+      imagen.style.top = "0px";
     }
   };
 
