@@ -212,6 +212,8 @@ const puedeGestionar = (sesion, rol) => {
   return sesion.rol === "admin" && rol === "vendedor";
 };
 
+const minimoClave = (rol) => (rol === "vendedor" ? 2 : 8);
+
 /* ---------- claves ---------- */
 
 const hashClave = (clave) => {
@@ -1344,7 +1346,8 @@ const ERRORES = {
   panel_no: "El panel todavía no está conectado.",
   intentos: "Demasiados intentos. Espera unos minutos.",
   datos: "Revisa los datos del formulario.",
-  clave: "Las claves no coinciden o son muy cortas (mínimo 8).",
+  clave:
+    "Las claves no coinciden o son muy cortas (vendedores: mínimo 2; administradores: mínimo 8).",
   usuario: "El usuario debe tener entre 3 y 30 caracteres.",
   existe: "Ese usuario ya existe.",
   permiso: "No tienes permiso para esa acción.",
@@ -1973,6 +1976,7 @@ const usuariosBloqueHTML = (sesion) => {
         .map((u) => {
           const nombre = escapar(u.nombre || u.usuario);
           const rol = u.rol === "admin" ? "Administrador" : "Vendedor";
+          const minimo = minimoClave(u.rol);
           return `<article class="admin__usuario">
             <div class="admin__usuario-datos">
               <strong>${nombre}</strong>
@@ -1983,9 +1987,9 @@ const usuariosBloqueHTML = (sesion) => {
                 <summary>Cambiar clave</summary>
                 <form class="admin__form admin__form--fila" method="post" action="/admin/usuarios/clave">
                   <input type="hidden" name="id" value="${escapar(u.id)}">
-                  <input type="password" name="clave" required minlength="8"
+                  <input type="password" name="clave" required minlength="${minimo}"
                          placeholder="Nueva clave" autocomplete="new-password">
-                  <input type="password" name="repetir" required minlength="8"
+                  <input type="password" name="repetir" required minlength="${minimo}"
                          placeholder="Repetir clave" autocomplete="new-password">
                   <button class="boton boton--contorno boton--compacto" type="submit">Guardar</button>
                 </form>
@@ -2010,6 +2014,11 @@ const usuariosBloqueHTML = (sesion) => {
          </select>`
       : '<input type="hidden" name="rol" value="vendedor">';
 
+  const notaClave =
+    sesion.rol === "super"
+      ? '<p class="admin__sub">Vendedores: mínimo 2 caracteres. Administradores: mínimo 8.</p>'
+      : '<p class="admin__sub">Mínimo 2 caracteres.</p>';
+
   return `<section class="admin__bloque" aria-labelledby="usuarios-titulo">
         <h2 id="usuarios-titulo">Usuarios</h2>
         <p class="admin__texto">
@@ -2033,11 +2042,13 @@ const usuariosBloqueHTML = (sesion) => {
 
           <label for="usuario-clave">Clave</label>
           <input id="usuario-clave" name="clave" type="password" required
-                 minlength="8" autocomplete="new-password">
+                 minlength="2" autocomplete="new-password">
 
           <label for="usuario-repetir">Repetir clave</label>
           <input id="usuario-repetir" name="repetir" type="password" required
-                 minlength="8" autocomplete="new-password">
+                 minlength="2" autocomplete="new-password">
+
+          ${notaClave}
 
           ${selectorRol}
 
@@ -2419,7 +2430,7 @@ const manejar = async (req, res) => {
       redirigir(req, res, "/admin?error=existe&tab=usuarios");
       return;
     }
-    if (clave.length < 8 || clave !== repetir) {
+    if (clave.length < minimoClave(rol) || clave !== repetir) {
       redirigir(req, res, "/admin?error=clave&tab=usuarios");
       return;
     }
@@ -2451,7 +2462,7 @@ const manejar = async (req, res) => {
     }
     const clave = String(campos.get("clave") || "");
     const repetir = String(campos.get("repetir") || "");
-    if (clave.length < 8 || clave !== repetir) {
+    if (clave.length < minimoClave(objetivo.rol) || clave !== repetir) {
       redirigir(req, res, "/admin?error=clave&tab=usuarios");
       return;
     }
