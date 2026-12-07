@@ -984,3 +984,43 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* Catálogos del vendedor */
+.admin__pdf-catalogo {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  margin-top: 1.4rem;
+}
+.admin__pdf-card {
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  padding: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: #fff;
+}
+.admin__pdf-card__foto {
+  width: 100%;
+  max-width: 170px;
+  aspect-ratio: 41 / 50;
+  object-fit: cover;
+  border-radius: 8px;
+  align-self: center;
+}
+.admin__pdf-card__vacia {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 170px;
+  aspect-ratio: 41 / 50;
+  border-radius: 8px;
+  background: #f7f3f0;
+  color: var(--tinta-suave);
+  font-size: .78rem;
+  align-self: center;
+}
+.admin__pdf-card h2 { margin: 0; font-size: 1rem; }
+.admin__pdf-card .boton { align-self: flex-start; }
+.admin__pdf-card .admin__sub { margin: 0; font-size: .78rem; }

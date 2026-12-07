@@ -1081,7 +1081,11 @@ const variablesBase = (req, sesion) => {
     WEB_CONFIG_JSON: JSON.stringify(webConfig()).replace(/</g, "\\u003c"),
     CSS_ESTILOS: `/css/estilos.css?v=${VERSION}`,
     CSS_ADMIN: `/css/admin.css?v=${VERSION}`,
+    CSS_PDF: `/css/pdf.css?v=${VERSION}`,
     JS_ADMIN: `/js/admin.js?v=${VERSION}`,
+    JS_PDF: `/js/pdf-categoria.js?v=${VERSION}`,
+    JS_HTML2CANVAS: "/js/vendor/html2canvas.min.js?v=1",
+    JS_JSPDF: "/js/vendor/jspdf.umd.min.js?v=1",
     JS_PRODUCTOS: `/js/productos.js?v=${VERSION}`,
     JS_APP: `/js/app.js?v=${VERSION}`,
     ANIO: anio(),
@@ -1618,16 +1622,15 @@ const fechaCatalogo = () => {
   });
 };
 
-const productosBloqueHTML = () => {
-  const lista = categoriasOrdenadas().filter((c) => c.presente !== false);
+/* Referencias de producto que usa el generador de PDF (panel y vendedores). */
+const productosRefs = () => {
   const productos = productosCatalogo();
-  const minimo = minimoExistencia();
   const ocultos = productosOcultos();
   const destacados = productosDestacados();
   const publicos = new Set(
     productosPublicos().map((p) => normalizarRef(p.referencia))
   );
-  const refs = productos
+  return productos
     .filter((p) => p.referencia)
     .map((p) => {
       const normal = normalizarRef(p.referencia);
@@ -1647,6 +1650,13 @@ const productosBloqueHTML = () => {
         pub: publicos.has(normal),
       };
     });
+};
+
+const productosBloqueHTML = () => {
+  const lista = categoriasOrdenadas().filter((c) => c.presente !== false);
+  const productos = productosCatalogo();
+  const minimo = minimoExistencia();
+  const refs = productosRefs();
   const conFoto = refs.filter((r) => r.f).length;
   const refsJson = JSON.stringify(refs).replace(/</g, "\\u003c");
   const tarjetaCategoria = (c, posicion) => {
@@ -1913,6 +1923,40 @@ const productosBloqueHTML = () => {
                   id="productos-refs">${refsJson}</script>
         </div>
       </section>`;
+};
+
+const categoriasPdfVendedorHTML = () => {
+  const lista = categoriasPublicas();
+  if (!lista.length) {
+    return '<p class="admin__sub">Todavía no hay categorías publicadas.</p>';
+  }
+  return `<div class="admin__pdf-catalogo">${lista
+    .map((c) => {
+      const codigo = escapar(c.id);
+      const nombre = escapar(c.nombre);
+      const portada = portadaPdf(c.id);
+      return `<article class="admin__pdf-card">
+          ${
+            portada
+              ? `<img class="admin__pdf-card__foto" src="${escapar(
+                  portada
+                )}" alt="" loading="lazy">`
+              : '<span class="admin__pdf-card__vacia">Sin página 1</span>'
+          }
+          <h2>${nombre}</h2>
+          <button type="button" class="boton boton--rosa boton--compacto"
+                  data-pdf-generar data-codigo="${codigo}"
+                  data-nombre="${nombre}" data-portada="${escapar(portada)}"${
+                    portada ? "" : " disabled"
+                  }>Descargar PDF</button>
+          ${
+            portada
+              ? ""
+              : '<p class="admin__sub">La página 1 todavía no está cargada.</p>'
+          }
+        </article>`;
+    })
+    .join("")}</div>`;
 };
 
 const usuariosBloqueHTML = (sesion) => {
@@ -2248,7 +2292,11 @@ const manejar = async (req, res) => {
   // administración
   if (ruta === "/admin") {
     if (!sesion || (sesion.rol !== "admin" && sesion.rol !== "super")) {
-      redirigir(req, res, "/entrar");
+      redirigir(
+        req,
+        res,
+        sesion && sesion.rol === "vendedor" ? "/vendedor" : "/entrar"
+      );
       return;
     }
     if (metodo !== "GET" && metodo !== "HEAD") {
@@ -2949,6 +2997,10 @@ const manejar = async (req, res) => {
       NOMBRE: escapar(
         cuenta ? cuenta.nombre || cuenta.usuario : sesion.u
       ),
+      PDF_CATEGORIAS: categoriasPdfVendedorHTML(),
+      REFS_JSON: JSON.stringify(
+        productosRefs().filter((r) => r.pub === true)
+      ).replace(/</g, "\\u003c"),
     });
     return;
   }
