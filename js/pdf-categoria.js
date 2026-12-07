@@ -283,10 +283,6 @@
         return `
           <section class="pdf-page pdf-producto">
             <img class="pdf-foto" src="${escaparPdf(imagen)}" alt="">
-            <div class="pdf-marca">
-              <img src="/assets/pdf/logo.png" alt="">
-              <span>BARUJ <b>COSMETICS</b></span>
-            </div>
             <div class="pdf-pie">
               <div class="pdf-pie-item">
                 <span class="pdf-pie-icono">${iconoPdf("ref")}</span>
@@ -300,6 +296,7 @@
                 <span class="pdf-pie-icono">${iconoPdf("precio")}</span>
                 <div class="pdf-pie-texto"><span>Precio</span><strong>${escaparPdf(precio)}</strong></div>
               </div>
+              <span class="pdf-pie-logo"><img src="/assets/pdf/logo.png" alt=""></span>
             </div>
           </section>`;
       }).join("")}`;
