@@ -969,23 +969,253 @@
     }));
   };
 
-  /* html2canvas 1.4.1 no respeta object-fit: calculamos el recorte "cover"
-     de la foto dentro del área de 820 x 880 (el pie ocupa los 120 restantes). */
-  const ajustarFotoProductoPdf = (contenedor) => {
+  /* html2canvas 1.4.1 no respeta object-fit. Para que la foto se vea
+     completa, sin estirarla y sin dejar blancos: se recorta el margen
+     sobrante de la foto y los lados se rellenan con una copia desenfocada
+     de la misma imagen. El área visible es 820 x 880 (el pie ocupa 120). */
+
+  const cargarSrc = (imagen, url) =>
+    new Promise((resolver) => {
+      if (imagen.getAttribute("src") === url && imagen.complete && imagen.naturalWidth) {
+        resolver();
+        return;
+      }
+      imagen.addEventListener("load", resolver, { once: true });
+      imagen.addEventListener("error", resolver, { once: true });
+      imagen.src = url;
+    });
+
+  /* Busca el rectángulo del producto dentro de la foto, comparando contra
+     el color del borde. Devuelve null si la foto ya ocupa casi todo. */
+  const medirRecorte = (imagen) => {
+    const LADO = 220;
+    const escala = Math.min(1, LADO / Math.max(imagen.naturalWidth, imagen.naturalHeight));
+    const w = Math.max(1, Math.round(imagen.naturalWidth * escala));
+    const h = Math.max(1, Math.round(imagen.naturalHeight * escala));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = w;
+    lienzo.height = h;
+    const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(imagen, 0, 0, w, h);
+    let datos;
+    try {
+      datos = ctx.getImageData(0, 0, w, h).data;
+    } catch (_) {
+      return null;
+    }
+    // Color medio del borde (ignorando transparencias) y su desviación.
+    let fr = 0, fg = 0, fb = 0, vr = 0, vg = 0, vb = 0, n = 0;
+    const sumar = (x, y) => {
+      const i = (y * w + x) * 4;
+      if (datos[i + 3] < 24) return;
+      const r = datos[i], g = datos[i + 1], b = datos[i + 2];
+      fr += r; fg += g; fb += b;
+      vr += r * r; vg += g * g; vb += b * b;
+      n++;
+    };
+    for (let x = 0; x < w; x += 2) { sumar(x, 0); sumar(x, h - 1); }
+    for (let y = 0; y < h; y += 2) { sumar(0, y); sumar(w - 1, y); }
+    const hayFondo = n > 0;
+    if (hayFondo) { fr /= n; fg /= n; fb /= n; }
+    const desvio = hayFondo
+      ? Math.sqrt(
+          Math.max(0, vr / n - fr * fr) +
+          Math.max(0, vg / n - fg * fg) +
+          Math.max(0, vb / n - fb * fb)
+        )
+      : 0;
+    const umbral = 70;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const alfa = datos[i + 3];
+        if (alfa < 24) continue;
+        const distinto = !hayFondo ||
+          Math.abs(datos[i] - fr) + Math.abs(datos[i + 1] - fg) + Math.abs(datos[i + 2] - fb) > umbral;
+        if (!distinto) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < x0 || y1 < y0) return null;
+    const ancho = (x1 - x0 + 1) / escala;
+    const alto = (y1 - y0 + 1) / escala;
+    // Si la foto ya ocupa casi todo, no se recorta.
+    if (ancho >= imagen.naturalWidth * 0.92 && alto >= imagen.naturalHeight * 0.92) return null;
+    if (ancho < imagen.naturalWidth * 0.2 || alto < imagen.naturalHeight * 0.2) return null;
+    // Se come 1 % del borde para quitar el halo blanco del recorte.
+    const borde = Math.max(1, Math.round(Math.min(ancho, alto) * 0.01));
+    return {
+      x: Math.max(0, Math.round(x0 / escala) + borde),
+      y: Math.max(0, Math.round(y0 / escala) + borde),
+      ancho: Math.max(1, Math.min(imagen.naturalWidth, Math.round(ancho) - borde * 2)),
+      alto: Math.max(1, Math.min(imagen.naturalHeight, Math.round(alto) - borde * 2)),
+      fondo: hayFondo ? [fr, fg, fb] : null,
+      uniforme: hayFondo && desvio < 20,
+    };
+  };
+
+  const recortarImagen = (imagen, corte) => {
+    if (!corte) return null;
+    const ancho = corte.ancho;
+    const alto = corte.alto;
+    const lienzo = document.createElement("canvas");
+    lienzo.width = ancho;
+    lienzo.height = alto;
+    const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(imagen, corte.x, corte.y, ancho, alto, 0, 0, ancho, alto);
+    // Si el fondo es uniforme, se vuelve transparente desde los bordes:
+    // así desaparecen las esquinas blancas y se ve el fondo desenfocado.
+    if (corte.fondo && corte.uniforme) {
+      try {
+        const datos = ctx.getImageData(0, 0, ancho, alto);
+        const d = datos.data;
+        const [br, bg, bb] = corte.fondo;
+        const tolerancia = 48;
+        const visto = new Uint8Array(ancho * alto);
+        const cola = [];
+        const probar = (x, y) => {
+          if (x < 0 || y < 0 || x >= ancho || y >= alto) return;
+          const p = y * ancho + x;
+          if (visto[p]) return;
+          const i = p * 4;
+          if (d[i + 3] < 24) {
+            visto[p] = 1;
+            cola.push(p);
+            return;
+          }
+          const dif =
+            Math.abs(d[i] - br) + Math.abs(d[i + 1] - bg) + Math.abs(d[i + 2] - bb);
+          if (dif > tolerancia) return;
+          visto[p] = 1;
+          d[i + 3] = 0;
+          cola.push(p);
+        };
+        for (let x = 0; x < ancho; x++) { probar(x, 0); probar(x, alto - 1); }
+        for (let y = 0; y < alto; y++) { probar(0, y); probar(ancho - 1, y); }
+        for (let i = 0; i < cola.length; i++) {
+          const p = cola[i];
+          const x = p % ancho;
+          const y = (p / ancho) | 0;
+          probar(x + 1, y);
+          probar(x - 1, y);
+          probar(x, y + 1);
+          probar(x, y - 1);
+        }
+        ctx.putImageData(datos, 0, 0);
+      } catch (_) {
+        /* si falla, se deja la foto recortada sin transparencia */
+      }
+    }
+    try {
+      return {
+        url: lienzo.toDataURL("image/webp", 0.88),
+        ancho,
+        alto,
+      };
+    } catch (_) {
+      return null;
+    }
+  };
+
+  /* Copia desenfocada de la foto para rellenar el área detrás. */
+  const fondoDifuminado = (imagen) => {
+    const ANCHO = 410;
+    const ALTO = 440;
+    const lienzo = document.createElement("canvas");
+    lienzo.width = ANCHO;
+    lienzo.height = ALTO;
+    const ctx = lienzo.getContext("2d");
+    ctx.fillStyle = "#f7e8ee";
+    ctx.fillRect(0, 0, ANCHO, ALTO);
+    // Se reduce a un tamaño mínimo y se vuelve a ampliar: queda un
+    // desenfoque suave y no depende de ctx.filter.
+    const peq = document.createElement("canvas");
+    peq.width = 28;
+    peq.height = 30;
+    const pctx = peq.getContext("2d");
+    const escala = Math.max(28 / imagen.naturalWidth, 30 / imagen.naturalHeight);
+    const w = imagen.naturalWidth * escala;
+    const h = imagen.naturalHeight * escala;
+    pctx.drawImage(imagen, (28 - w) / 2, (30 - h) / 2, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(peq, 0, 0, 28, 30, 0, 0, ANCHO, ALTO);
+    ctx.fillStyle = "rgba(212, 77, 137, 0.16)";
+    ctx.fillRect(0, 0, ANCHO, ALTO);
+    try {
+      return lienzo.toDataURL("image/jpeg", 0.72);
+    } catch (_) {
+      return "";
+    }
+  };
+
+  const ajustarFotoProductoPdf = async (contenedor) => {
     const ANCHO = 820;
     const ALTO = 880;
-    contenedor.querySelectorAll(".pdf-producto .pdf-foto").forEach((imagen) => {
-      const anchoNatural = imagen.naturalWidth;
-      const altoNatural = imagen.naturalHeight;
-      if (!anchoNatural || !altoNatural) return;
-      const escala = Math.max(ANCHO / anchoNatural, ALTO / altoNatural);
-      const ancho = Math.round(anchoNatural * escala);
-      const alto = Math.round(altoNatural * escala);
+    const CAJA = ANCHO / ALTO;
+    const colocar = (imagen, ancho, alto) => {
       imagen.style.width = ancho + "px";
       imagen.style.height = alto + "px";
       imagen.style.left = Math.round((ANCHO - ancho) / 2) + "px";
       imagen.style.top = Math.round((ALTO - alto) / 2) + "px";
-    });
+    };
+    for (const seccion of contenedor.querySelectorAll(".pdf-producto")) {
+      const imagen = seccion.querySelector(".pdf-foto");
+      if (!imagen || !imagen.naturalWidth || !imagen.naturalHeight) continue;
+      const src = imagen.getAttribute("src") || "";
+      // El marcador "sin foto" se deja como estaba, para no recortar el texto.
+      if (src.includes("/assets/pdf/sin-foto.jpg")) {
+        const escala = Math.max(ANCHO / imagen.naturalWidth, ALTO / imagen.naturalHeight);
+        colocar(
+          imagen,
+          Math.round(imagen.naturalWidth * escala),
+          Math.round(imagen.naturalHeight * escala)
+        );
+        continue;
+      }
+      // Recorte del margen sobrante.
+      const recorte = recortarImagen(imagen, medirRecorte(imagen));
+      let w = imagen.naturalWidth;
+      let h = imagen.naturalHeight;
+      if (recorte) {
+        await cargarSrc(imagen, recorte.url);
+        w = recorte.ancho;
+        h = recorte.alto;
+      }
+      const relacion = w / h;
+      if (relacion >= CAJA * 0.85 && relacion <= CAJA * 1.15) {
+        // Proporción parecida a la hoja: llena el área con recorte mínimo.
+        const escala = Math.max(ANCHO / w, ALTO / h);
+        colocar(imagen, Math.round(w * escala), Math.round(h * escala));
+        continue;
+      }
+      // Foto más estrecha o más ancha: se muestra completa y los lados se
+      // rellenan con una copia desenfocada de la misma foto.
+      const urlFondo = fondoDifuminado(imagen);
+      if (urlFondo) {
+        let fondo = seccion.querySelector(".pdf-fondo");
+        if (!fondo) {
+          fondo = document.createElement("img");
+          fondo.className = "pdf-fondo";
+          fondo.alt = "";
+          seccion.insertBefore(fondo, seccion.firstChild);
+        }
+        await cargarSrc(fondo, urlFondo);
+        const ef = Math.max(ANCHO / fondo.naturalWidth, ALTO / fondo.naturalHeight);
+        const wf = Math.round(fondo.naturalWidth * ef);
+        const hf = Math.round(fondo.naturalHeight * ef);
+        fondo.style.width = wf + "px";
+        fondo.style.height = hf + "px";
+        fondo.style.left = Math.round((ANCHO - wf) / 2) + "px";
+        fondo.style.top = Math.round((ALTO - hf) / 2) + "px";
+      }
+      const escala = Math.min(ANCHO / w, ALTO / h);
+      colocar(imagen, Math.round(w * escala), Math.round(h * escala));
+    }
   };
 
   const generarPdfCategoria = async (boton) => {
@@ -1038,7 +1268,7 @@
     document.body.appendChild(contenedor);
     try {
       await esperarImagenes(contenedor);
-      ajustarFotoProductoPdf(contenedor);
+      await ajustarFotoProductoPdf(contenedor);
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({
