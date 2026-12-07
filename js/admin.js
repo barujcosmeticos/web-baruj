@@ -1284,7 +1284,9 @@
         });
         const imagen = lienzo.toDataURL("image/jpeg", 0.9);
         if (!primera) pdf.addPage([820, 1000], "portrait");
-        pdf.addImage(imagen, "JPEG", 0, 0, 820, 1000);
+        // 1 px de sangrado por lado: evita la línea blanca que algunos
+        // visores muestran en el borde derecho de la hoja.
+        pdf.addImage(imagen, "JPEG", -1, -1, 822, 1002);
         primera = false;
       }
       const archivo = String(nombre || "categoria")
