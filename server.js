@@ -2,11 +2,13 @@
    Servidor de Baruj Cosmetics
    --------------------------------------------------------------------------
    Sitio multipágina + administración con cuenta inicial y conexión al panel
-   de Conecta2 (logo y color principal). Sin dependencias: solo Node.
+   de Conecta2 (logo y color principal). El PDF del catálogo se genera en el
+   servidor con Chromium (puppeteer-core); el resto no usa dependencias.
 
    Variables de entorno:
-   - PORT        puerto (por defecto 3000)
-   - DATA_DIR    carpeta de datos persistentes (por defecto ./datos)
+   - PORT           puerto (por defecto 3000)
+   - DATA_DIR       carpeta de datos persistentes (por defecto ./datos)
+   - CHROMIUM_PATH  navegador para el PDF (por defecto /usr/bin/chromium-browser)
    ========================================================================== */
 
 "use strict";
@@ -35,9 +37,12 @@ const VERSION =
     const archivos = [
       "css/estilos.css",
       "css/admin.css",
+      "css/pdf.css",
       "js/productos.js",
       "js/app.js",
       "js/admin.js",
+      "js/pdf-categoria.js",
+      "js/pdf-render.js",
     ];
     let marca = 0;
     for (const archivo of archivos) {
@@ -757,6 +762,86 @@ const guardarPortadaPdf = (codigo, bytes) => {
     try { fs.unlinkSync(path.join(CARPETA_PDF_CATEGORIAS, anterior)); } catch (_) {}
   }
   return `/media/pdf-categorias/${nombre}?v=${Math.floor(Date.now())}`;
+};
+
+/* ---------- generación del PDF en Chromium (servidor) ---------- */
+
+const CHROMIUM_PATH =
+  process.env.CHROMIUM_PATH ||
+  ["/usr/bin/chromium-browser", "/usr/bin/chromium",
+   "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]
+    .find((ruta) => fs.existsSync(ruta)) ||
+  "/usr/bin/chromium-browser";
+let navegadorPdf = null;
+let colaPdf = Promise.resolve();
+
+const lanzarNavegadorPdf = async () => {
+  const puppeteer = require("puppeteer-core");
+  if (navegadorPdf) {
+    try {
+      if (navegadorPdf.connected) return navegadorPdf;
+    } catch (_) {}
+    try { await navegadorPdf.close(); } catch (_) {}
+    navegadorPdf = null;
+  }
+  const navegador = await puppeteer.launch({
+    executablePath: CHROMIUM_PATH,
+    headless: true,
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-gpu",
+    ],
+  });
+  navegadorPdf = navegador;
+  navegador.on("disconnected", () => {
+    if (navegadorPdf === navegador) navegadorPdf = null;
+  });
+  return navegador;
+};
+
+// Una sola generación a la vez para no quedarse sin memoria en el contenedor.
+const generarPdfHtml = (html) => {
+  const tarea = colaPdf.then(async () => {
+    const navegador = await lanzarNavegadorPdf();
+    const pagina = await navegador.newPage();
+    try {
+      await pagina.setViewport({
+        width: 820,
+        height: 1000,
+        deviceScaleFactor: 1,
+      });
+      // Navegar primero al propio servidor deja el documento en su origen:
+      // así el lienzo puede leer las fotos de /media sin quedar contaminado.
+      await pagina.goto(`http://127.0.0.1:${PUERTO}/health`, {
+        waitUntil: "domcontentloaded",
+        timeout: 30000,
+      });
+      await pagina.setContent(html, { waitUntil: "load", timeout: 60000 });
+      await pagina.waitForFunction(
+        () => window.__pdfListo === true || Boolean(window.__pdfError),
+        { timeout: 120000, polling: 250 }
+      );
+      const error = await pagina.evaluate(() => window.__pdfError || "");
+      if (error) throw new Error(error);
+      const pdf = await pagina.pdf({
+        printBackground: true,
+        preferCSSPageSize: true,
+        margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      });
+      return Buffer.from(pdf);
+    } catch (e) {
+      // Si el navegador quedó en mal estado, se cierra para relanzarlo luego.
+      try { await navegador.close(); } catch (_) {}
+      if (navegadorPdf === navegador) navegadorPdf = null;
+      throw e;
+    } finally {
+      try { await pagina.close(); } catch (_) {}
+    }
+  });
+  colaPdf = tarea.catch(() => {});
+  return tarea;
 };
 
 const borrarFotoCategoria = (clave, conservar = "") => {
@@ -1778,11 +1863,10 @@ const productosBloqueHTML = () => {
                   }</span>
                   <p class="admin__sub" data-pdf-portada-estado role="status"></p>
                 </form>
-                <button type="button" class="boton boton--rosa boton--compacto"
-                        data-pdf-generar data-codigo="${codigo}"
-                        data-nombre="${nombre}" data-portada="${escapar(portada)}">
+                <a class="boton boton--rosa boton--compacto"
+                   href="/pdf/categoria/${encodeURIComponent(c.codigo)}">
                   Generar PDF
-                </button>
+                </a>
               </div>
             </div>
           </article>`;
@@ -1947,11 +2031,15 @@ const categoriasPdfVendedorHTML = () => {
               : '<span class="admin__pdf-card__vacia">Sin página 1</span>'
           }
           <h2>${nombre}</h2>
-          <button type="button" class="boton boton--rosa boton--compacto"
-                  data-pdf-generar data-codigo="${codigo}"
-                  data-nombre="${nombre}" data-portada="${escapar(portada)}"${
-                    portada ? "" : " disabled"
-                  }>Descargar PDF</button>
+          ${
+            portada
+              ? `<a class="boton boton--rosa boton--compacto"
+                     href="/pdf/categoria/${encodeURIComponent(c.id)}">
+                   Descargar PDF
+                 </a>`
+              : `<button type="button" class="boton boton--rosa boton--compacto"
+                         disabled>Descargar PDF</button>`
+          }
           ${
             portada
               ? ""
@@ -2497,6 +2585,78 @@ const manejar = async (req, res) => {
 
   const categoriaPorCodigo = (codigo) =>
     categoriasCatalogo().find((c) => String(c.codigo) === String(codigo));
+
+  // PDF del catálogo generado en el servidor (sin caché: se arma en cada clic).
+  if (ruta.startsWith("/pdf/categoria/") && metodo === "GET") {
+    if (!sesion) {
+      redirigir(req, res, "/entrar");
+      return;
+    }
+    let codigo = "";
+    try {
+      codigo = decodeURIComponent(
+        ruta.slice("/pdf/categoria/".length).replace(/\/+$/, "")
+      );
+    } catch (_) {
+      codigo = "";
+    }
+    const categoria = codigo
+      ? categoriaPorCodigo(codigo) ||
+        categoriasPublicas().find((c) => String(c.id) === String(codigo))
+      : null;
+    if (!categoria) {
+      responder(req, res, 404, "text/plain; charset=utf-8",
+        "Categoría no encontrada.");
+      return;
+    }
+    const codigoCategoria = String(categoria.codigo ?? categoria.id ?? codigo);
+    if (sesion.rol === "vendedor") {
+      const visible = categoriasPublicas().some(
+        (c) => String(c.id) === codigoCategoria
+      );
+      if (!visible) {
+        responder(req, res, 403, "text/plain; charset=utf-8",
+          "No tienes acceso a esta categoría.");
+        return;
+      }
+    }
+    const portada = portadaPdf(codigoCategoria);
+    if (!portada) {
+      responder(req, res, 409, "text/plain; charset=utf-8",
+        "Primero sube la página 1 de esta categoría.");
+      return;
+    }
+    const html = vista("pdf-render", {
+      ...variablesBase(req, sesion),
+      BASE_URL: `http://127.0.0.1:${PUERTO}/`,
+      TITULO_PDF: escapar(categoria.nombre || "Catálogo"),
+      JS_PDF_RENDER: `/js/pdf-render.js?v=${VERSION}`,
+      REFS_JSON: JSON.stringify(productosRefs()).replace(/</g, "\\u003c"),
+      PDF_DATOS_JSON: JSON.stringify({
+        codigo: codigoCategoria,
+        nombre: String(categoria.nombre || ""),
+        portada,
+      }).replace(/</g, "\\u003c"),
+    });
+    try {
+      const pdf = await generarPdfHtml(html);
+      const slug = String(categoria.nombre || "categoria")
+        .normalize("NFD").replace(/[̀-ͯ]/g, "")
+        .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      responder(req, res, 200, "application/pdf", pdf, {
+        "Content-Disposition":
+          `inline; filename="catalogo-${slug || "categoria"}.pdf"`,
+        "Content-Length": pdf.length,
+        "Accept-Ranges": "none",
+        "Cache-Control": "no-store, max-age=0",
+      });
+    } catch (e) {
+      console.error("PDF categoría", codigoCategoria, e);
+      responder(req, res, 500, "text/plain; charset=utf-8",
+        "No se pudo generar el PDF. Intenta de nuevo.");
+    }
+    return;
+  }
 
   if (ruta === "/admin/catalogo/minimo" && metodo === "POST") {
     if (!puedeCategorias) {

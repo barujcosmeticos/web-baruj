@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <base href="{{BASE_URL}}">
+  <title>{{TITULO_PDF}} — Baruj Cosmetics</title>
+  <link rel="icon" href="{{FAVICON}}" type="{{FAVICON_TIPO}}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&family=Parisienne&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Prata&family=Great+Vibes&family=Dancing+Script:wght@400;600;700&family=Sacramento&family=Allura&family=Alex+Brush&family=Montserrat:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Raleway:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Nunito+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{CSS_ESTILOS}}">
+  <link rel="stylesheet" href="{{CSS_ADMIN}}">
+  <link rel="stylesheet" href="{{CSS_PDF}}">
+  {{COLOR_CSS}}
+  <style>
+    @page { size: 820px 1000px; margin: 0; }
+    html, body { margin: 0; padding: 0; background: #fffaf7; }
+    @media print {
+      html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+      .pdf-pages {
+        position: static !important;
+        left: 0 !important;
+        top: 0 !important;
+        z-index: auto !important;
+        pointer-events: auto !important;
+        width: 820px !important;
+      }
+      .pdf-page {
+        break-after: page;
+        page-break-after: always;
+        box-shadow: none !important;
+      }
+      .pdf-page:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+      /* html2canvas ignoraba object-fit y estiraba la imagen: se replica en impresión */
+      .pdf-page > img.pdf-full { object-fit: fill !important; }
+    }
+  </style>
+</head>
+<body class="admin-fondo">
+  <script id="productos-refs" type="application/json">{{REFS_JSON}}</script>
+  <script id="pdf-datos" type="application/json">{{PDF_DATOS_JSON}}</script>
+  <script src="{{JS_PDF}}"></script>
+  <script src="{{JS_PDF_RENDER}}"></script>
+</body>
+</html>

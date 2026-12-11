@@ -265,21 +265,7 @@
     }
   };
 
-  const generarPdfCategoria = async (boton) => {
-    const codigo = String(boton.dataset.codigo || "");
-    const nombre = String(boton.dataset.nombre || "");
-    const portada = String(boton.dataset.portada || "");
-    if (!portada) {
-      window.alert("Primero sube la página 1 de esta categoría.");
-      return;
-    }
-    if (!window.html2canvas || !window.jspdf) {
-      window.alert("No se cargaron las librerías para generar el PDF. Recarga la página.");
-      return;
-    }
-    const textoOriginal = boton.textContent;
-    boton.disabled = true;
-    boton.textContent = "Generando…";
+  const construirPaginasPdf = ({ codigo, nombre, portada }) => {
     const contenedor = document.createElement("div");
     contenedor.className = "pdf-pages";
     contenedor.innerHTML = `
@@ -310,10 +296,42 @@
           </section>`;
       }).join("")}`;
     document.body.appendChild(contenedor);
+    return contenedor;
+  };
+
+  const prepararPaginasPdf = async (datos) => {
+    const contenedor = construirPaginasPdf(datos);
     try {
       await esperarImagenes(contenedor);
       await ajustarFotoProductoPdf(contenedor);
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      return contenedor;
+    } catch (e) {
+      contenedor.remove();
+      throw e;
+    }
+  };
+
+  window.__prepararPaginasPdf = prepararPaginasPdf;
+
+  const generarPdfCategoria = async (boton) => {
+    const codigo = String(boton.dataset.codigo || "");
+    const nombre = String(boton.dataset.nombre || "");
+    const portada = String(boton.dataset.portada || "");
+    if (!portada) {
+      window.alert("Primero sube la página 1 de esta categoría.");
+      return;
+    }
+    if (!window.html2canvas || !window.jspdf) {
+      window.alert("No se cargaron las librerías para generar el PDF. Recarga la página.");
+      return;
+    }
+    const textoOriginal = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = "Generando…";
+    let contenedor = null;
+    try {
+      contenedor = await prepararPaginasPdf({ codigo, nombre, portada });
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({
         orientation: "portrait", unit: "px", format: [820, 1000],
@@ -340,7 +358,7 @@
     } catch (e) {
       window.alert("No se pudo generar el PDF. Intenta de nuevo.");
     } finally {
-      contenedor.remove();
+      contenedor?.remove();
       boton.disabled = false;
       boton.textContent = textoOriginal;
     }

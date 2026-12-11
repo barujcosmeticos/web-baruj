@@ -1,12 +1,17 @@
 FROM node:22-alpine
 
-RUN apk add --no-cache su-exec
+RUN apk add --no-cache su-exec chromium font-noto
 
 WORKDIR /app
 
 ENV NODE_ENV=production \
     PORT=3000 \
-    DATA_DIR=/data
+    DATA_DIR=/data \
+    CHROMIUM_PATH=/usr/bin/chromium-browser
+
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund \
+    && npm cache clean --force
 
 COPY docker-entrypoint.sh ./
 COPY server.js robots.txt ./

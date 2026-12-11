@@ -1,0 +1,12 @@
+{
+  "name": "web-baruj",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sitio y administración de Baruj Cosmetics",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "puppeteer-core": "^26.1.0"
+  }
+}

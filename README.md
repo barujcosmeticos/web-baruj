@@ -2,7 +2,9 @@
 
 Sitio multipágina de **Baruj Cosmetics**: inicio, productos, nosotros y contacto.
 Incluye administración con cuenta inicial y conexión con el panel de Conecta2
-para traer el **logo** y el **color principal**. Sin dependencias: solo Node 18+.
+para traer el **logo** y el **color principal**. El sitio no tiene dependencias;
+el PDF del catálogo se genera en el servidor con Chromium (`puppeteer-core`,
+incluido en la imagen Docker).
 
 ## Páginas
 
@@ -97,6 +99,7 @@ El agente de Baruj sube las categorías de `Scategoria` y los productos de
 |---|---|---|
 | `PORT` | Puerto del servidor | `3000` |
 | `DATA_DIR` | Carpeta de datos persistentes | `./datos` |
+| `CHROMIUM_PATH` | Navegador usado para generar el PDF | `/usr/bin/chromium-browser` |
 
 En Docker, `DATA_DIR=/data`. Ahí viven `baruj.json` (cuenta inicial, usuarios,
 imagen del inicio, panel y secreto de sesión), el logo y la imagen.
