@@ -36,6 +36,15 @@
     return String(texto || "").replace(prefijo, "").trim() || String(texto || "");
   };
 
+  /* A2 entrega los nombres en mayúsculas; en el PDF se muestran en frase:
+     primera letra en mayúscula y el resto en minúscula. */
+  const enFrase = (texto) => {
+    const limpio = String(texto || "").trim();
+    if (!limpio) return "";
+    return limpio.charAt(0).toLocaleUpperCase("es") +
+      limpio.slice(1).toLocaleLowerCase("es");
+  };
+
   const esperarImagenes = async (contenedor) => {
     await Promise.all([...contenedor.querySelectorAll("img")].map((img) => {
       if (img.complete && img.naturalWidth) return Promise.resolve();
@@ -277,7 +286,7 @@
       <section class="pdf-page"><img class="pdf-full" src="${escaparPdf(portada)}" alt=""></section>
       <section class="pdf-page"><img class="pdf-full" src="/assets/pdf/pagina-2.png" alt=""></section>
       ${REFS_CATALOGO.filter((r) => String(r.cat) === codigo && r.pub === true).map((r) => {
-        const descripcion = sinCategoriaPdf(r.t || "", nombre);
+        const descripcion = enFrase(sinCategoriaPdf(r.t || "", nombre));
         const precio = r.pr == null ? "Precio por WhatsApp" : precioPdf.format(Number(r.pr) || 0);
         const imagen = r.img || "/assets/pdf/sin-foto.jpg";
         return `
