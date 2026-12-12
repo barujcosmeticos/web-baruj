@@ -954,9 +954,7 @@
     }
     if (!activo) {
       $$(".collage").forEach((el) => {
-        el.style.setProperty("--rx", "0deg");
-        el.style.setProperty("--ry", "0deg");
-        el.style.setProperty("--par", "0px");
+        el.style.transform = "";
       });
       $$(".producto").forEach((el) => {
         el.style.setProperty("--px", "0deg");
@@ -991,14 +989,18 @@
     const collage = $(".collage");
     const hero = $(".hero");
     if (!collage || !hero) return;
+    // Con un efecto de temporada activo, en móvil se apaga el hover/parallax
+    // del collage: provoca recálculos de estilo en cada frame y tilda la página.
+    const omitir = () =>
+      document.body.classList.contains("con-efecto") && window.innerWidth < 900;
     let rx = 0;
     let ry = 0;
     let par = 0;
     let pendiente = false;
     const pintar = () => {
-      collage.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
-      collage.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
-      collage.style.setProperty("--par", `${par.toFixed(1)}px`);
+      collage.style.transform =
+        `perspective(1000px) translate3d(0, ${par.toFixed(1)}px, 0)` +
+        ` rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
       pendiente = false;
     };
     const pedir = () => {
@@ -1010,7 +1012,7 @@
     hero.addEventListener(
       "pointermove",
       (evento) => {
-        if (!animaciones) return;
+        if (!animaciones || omitir()) return;
         const r = hero.getBoundingClientRect();
         const x = (evento.clientX - r.left) / r.width - 0.5;
         const y = (evento.clientY - r.top) / r.height - 0.5;
@@ -1021,13 +1023,13 @@
       { passive: true }
     );
     hero.addEventListener("pointerleave", () => {
-      if (!animaciones) return;
+      if (!animaciones || omitir()) return;
       rx = 0;
       ry = 0;
       pedir();
     });
     const alScroll = () => {
-      if (!animaciones) return;
+      if (!animaciones || omitir()) return;
       const r = collage.getBoundingClientRect();
       par = Math.max(
         -18,

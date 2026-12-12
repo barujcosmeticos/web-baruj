@@ -1859,4 +1859,8 @@ html.motion-off [data-revelar] {
   body.con-efecto .cinta__pista {
     animation: none;
   }
+  body.con-efecto .collage {
+    transform: none !important;
+    transition: none;
+  }
 }
