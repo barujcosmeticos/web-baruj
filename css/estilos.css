@@ -1482,7 +1482,7 @@ html.motion-off [data-revelar] {
 .cabecera__productos { display: none; }
 
 @media (max-width: 899px) {
-  .cabecera__acciones > .cuenta:not(.cabecera__productos) { display: none; }
+  .cabecera__acciones > .cuenta:not(.cabecera__productos):not(.carrito-icono) { display: none; }
   .menu__cuenta { display: block; }
   .menu__cuenta a {
     display: flex;
