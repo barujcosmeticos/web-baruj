@@ -108,10 +108,10 @@
 
   const INTENSIDAD = { suave: 0.6, normal: 1, festiva: 1.5 };
   const mult = INTENSIDAD[efecto.intensidad] || 1;
-  const narrow = window.innerWidth < 640;
+  const movil = window.innerWidth < 900;
   const count = Math.min(
     preset.max,
-    Math.max(12, Math.round(preset.base * mult * (narrow ? 0.45 : 1)))
+    Math.max(10, Math.round(preset.base * mult * (movil ? 0.3 : 1)))
   );
 
   const canvas = document.createElement("canvas");
@@ -129,6 +129,7 @@
     backfaceVisibility: "hidden",
   });
   document.body.appendChild(canvas);
+  document.body.classList.add("con-efecto");
 
   const ctx = canvas.getContext("2d");
   if (!ctx) {
@@ -141,7 +142,7 @@
   let H = 0;
 
   const resize = () => {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(movil ? 1 : 2, window.devicePixelRatio || 1);
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = Math.round(W * dpr);
@@ -215,23 +216,32 @@
   };
 
   const drawSnow = (p) => {
+    const s = p.size;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
     ctx.strokeStyle = p.color;
-    ctx.lineWidth = Math.max(1, p.size * 0.3);
+    ctx.lineWidth = Math.max(1, s * 0.3);
     ctx.globalAlpha = p.alpha;
-    const s = p.size;
     ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI / 3) * i;
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
-      const bx = Math.cos(a) * s * 0.62;
-      const by = Math.sin(a) * s * 0.62;
-      for (const giro of [-0.55, 0.55]) {
-        ctx.moveTo(bx, by);
-        ctx.lineTo(bx + Math.cos(a + giro) * s * 0.38, by + Math.sin(a + giro) * s * 0.38);
+    if (movil) {
+      // En móvil: tres líneas cruzadas, mucho más baratas que las ramas.
+      for (let i = 0; i < 3; i++) {
+        const a = (Math.PI / 3) * i;
+        ctx.moveTo(-Math.cos(a) * s, -Math.sin(a) * s);
+        ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+      }
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+        const bx = Math.cos(a) * s * 0.62;
+        const by = Math.sin(a) * s * 0.62;
+        for (const giro of [-0.55, 0.55]) {
+          ctx.moveTo(bx, by);
+          ctx.lineTo(bx + Math.cos(a + giro) * s * 0.38, by + Math.sin(a + giro) * s * 0.38);
+        }
       }
     }
     ctx.stroke();
@@ -316,9 +326,15 @@
   let running = true;
   let raf = 0;
 
+  let frames = 0;
   const step = (now) => {
     if (!running) return;
     lastFrame = performance.now();
+    // En móvil dibuja a ~30 fps para dejar aire al resto de animaciones.
+    if (movil && frames++ % 2 === 0) {
+      raf = requestAnimationFrame(step);
+      return;
+    }
     const dt = last ? Math.min(2.5, (now - last) / 16.667) : 1;
     last = now;
     ctx.clearRect(0, 0, W, H);

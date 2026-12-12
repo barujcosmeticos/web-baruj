@@ -1848,3 +1848,14 @@ html.motion-off [data-revelar] {
 @media (max-width: 1449px) {
   .categorias-flotantes { display: none !important; }
 }
+
+/* Con un efecto de temporada activo, en móvil se apagan las animaciones
+   infinitas del hero (orbes con blur y chispas) para no competir con el
+   canvas y evitar que la página se tilde al inicio. */
+@media (max-width: 899px) {
+  body.con-efecto .hero::before,
+  body.con-efecto .hero::after,
+  body.con-efecto .chispa {
+    animation: none;
+  }
+}
