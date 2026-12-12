@@ -111,7 +111,7 @@
   const narrow = window.innerWidth < 640;
   const count = Math.min(
     preset.max,
-    Math.max(12, Math.round(preset.base * mult * (narrow ? 0.55 : 1)))
+    Math.max(12, Math.round(preset.base * mult * (narrow ? 0.45 : 1)))
   );
 
   const canvas = document.createElement("canvas");
@@ -123,7 +123,10 @@
     width: "100%",
     height: "100%",
     pointerEvents: "none",
-    zIndex: "3",
+    zIndex: "10",
+    willChange: "transform",
+    transform: "translateZ(0)",
+    backfaceVisibility: "hidden",
   });
   document.body.appendChild(canvas);
 
@@ -309,11 +312,13 @@
   };
 
   let last = 0;
+  let lastFrame = performance.now();
   let running = true;
   let raf = 0;
 
   const step = (now) => {
     if (!running) return;
+    lastFrame = performance.now();
     const dt = last ? Math.min(2.5, (now - last) / 16.667) : 1;
     last = now;
     ctx.clearRect(0, 0, W, H);
@@ -375,6 +380,31 @@
     else start();
   });
 
+  // En móviles algunos navegadores pausan requestAnimationFrame cuando la
+  // página está quieta; un toque o un scroll lo reanuda.
+  ["scroll", "touchstart", "pointerdown"].forEach((evento) => {
+    window.addEventListener(
+      evento,
+      () => {
+        last = 0;
+        if (!running && !document.hidden) start();
+      },
+      { passive: true }
+    );
+  });
+
   window.addEventListener("resize", resize, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", resize, { passive: true });
+  }
+
+  setInterval(() => {
+    if (running && !document.hidden && performance.now() - lastFrame > 1200) {
+      cancelAnimationFrame(raf);
+      last = 0;
+      raf = requestAnimationFrame(step);
+    }
+  }, 1000);
+
   raf = requestAnimationFrame(step);
 })();
