@@ -1278,4 +1278,15 @@
     });
   });
 
+  const avisoMovimiento = document.getElementById("efecto-movimiento");
+  if (
+    avisoMovimiento &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    avisoMovimiento.hidden = false;
+    avisoMovimiento.textContent =
+      "Tu navegador tiene «reducir movimiento» activado: el efecto no se dibuja en el sitio. «Probar» sí lo fuerza para que puedas verlo.";
+  }
+
 })();

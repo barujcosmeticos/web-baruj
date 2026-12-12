@@ -19,7 +19,9 @@
   const reduce = window.matchMedia
     ? window.matchMedia("(prefers-reduced-motion: reduce)")
     : null;
-  if (reduce && reduce.matches) return;
+  const forzar =
+    new URLSearchParams(window.location.search).get("movimiento") === "1";
+  if (reduce && reduce.matches && !forzar) return;
 
   const PRESETS = {
     velitas: {
@@ -34,15 +36,16 @@
       life: [4, 9],
     },
     navidad: {
-      base: 120,
-      max: 220,
+      base: 140,
+      max: 240,
       mix: [
         { kind: "snow", weight: 0.86 },
         { kind: "twinkle", weight: 0.14 },
       ],
-      colors: ["#b9cde6", "#9db9db", "#d6e4f2", "#8fb0d6"],
-      colorsTwinkle: ["#f7d78e", "#ffe9b0", "#fff6d8"],
-      size: [1.2, 3.4],
+      colors: ["#8fb0d6", "#6f95c2", "#a8c4e4", "#5d84b3"],
+      colorsTwinkle: ["#f0c96a", "#ffe09a", "#fff3cc"],
+      size: [2.4, 5.6],
+      alpha: [0.72, 1],
       vy: [0.25, 0.9],
       vx: [-0.25, 0.25],
       sway: 0.6,
@@ -53,7 +56,7 @@
       max: 150,
       mix: [{ kind: "confetti", weight: 1 }],
       colors: ["#e0b84f", "#f0d27a", "#c9a23a", "#c9d6e8", "#e05252", "#4f9fd6"],
-      size: [2.2, 5],
+      size: [2.6, 5.8],
       vy: [0.35, 1.1],
       vx: [-0.4, 0.4],
       sway: 0.7,
@@ -65,7 +68,7 @@
       max: 120,
       mix: [{ kind: "petal", weight: 1 }],
       colors: ["#f7a1b5", "#f26d8d", "#ffd1dc", "#e94f6d", "#ffb3c6"],
-      size: [2.5, 5.5],
+      size: [3, 6.5],
       vy: [0.25, 0.75],
       vx: [-0.3, 0.3],
       sway: 0.8,
@@ -76,7 +79,7 @@
       max: 190,
       mix: [{ kind: "confetti", weight: 1 }],
       colors: ["#fcd116", "#003893", "#ce1126", "#fcd116", "#003893"],
-      size: [2.4, 5.2],
+      size: [3, 6],
       vy: [0.4, 1.2],
       vx: [-0.45, 0.45],
       sway: 0.6,
@@ -91,7 +94,7 @@
       ],
       colors: ["#ff5d8f", "#ff8fab", "#ffc2d1", "#e63966", "#ff7aa2"],
       colorsTwinkle: ["#ffd6e0", "#fff0f3", "#ffb3c6"],
-      size: [2.2, 4.8],
+      size: [3, 5.8],
       vy: [0.25, 0.8],
       vx: [-0.3, 0.3],
       sway: 0.8,
@@ -173,7 +176,7 @@
       rot: rand(0, Math.PI * 2),
       vr: rand(-0.03, 0.03),
       phase: rand(0, Math.PI * 2),
-      alpha: rand(0.55, 1),
+      alpha: rand((preset.alpha || [0.55, 1])[0], (preset.alpha || [0.55, 1])[1]),
       color:
         kind === "twinkle"
           ? pick(preset.colorsTwinkle || preset.colors)
@@ -212,14 +215,20 @@
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
     ctx.strokeStyle = p.color;
-    ctx.lineWidth = Math.max(0.6, p.size * 0.28);
+    ctx.lineWidth = Math.max(1, p.size * 0.3);
     ctx.globalAlpha = p.alpha;
     const s = p.size;
     ctx.beginPath();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       const a = (Math.PI / 3) * i;
-      ctx.moveTo(-Math.cos(a) * s, -Math.sin(a) * s);
+      ctx.moveTo(0, 0);
       ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+      const bx = Math.cos(a) * s * 0.62;
+      const by = Math.sin(a) * s * 0.62;
+      for (const giro of [-0.55, 0.55]) {
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + Math.cos(a + giro) * s * 0.38, by + Math.sin(a + giro) * s * 0.38);
+      }
     }
     ctx.stroke();
     ctx.restore();
