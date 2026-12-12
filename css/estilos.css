@@ -1855,7 +1855,8 @@ html.motion-off [data-revelar] {
 @media (max-width: 899px) {
   body.con-efecto .hero::before,
   body.con-efecto .hero::after,
-  body.con-efecto .chispa {
+  body.con-efecto .chispa,
+  body.con-efecto .cinta__pista {
     animation: none;
   }
 }
