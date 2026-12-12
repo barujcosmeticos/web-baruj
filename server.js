@@ -39,6 +39,7 @@ const VERSION =
       "css/admin.css",
       "css/pdf.css",
       "js/productos.js",
+      "js/efectos.js",
       "js/app.js",
       "js/admin.js",
       "js/pdf-categoria.js",
@@ -153,6 +154,18 @@ const CSP = [
 
 /* ---------- datos persistentes ---------- */
 
+// Efectos de temporada que se pueden activar desde el panel del super.
+// Solo hay uno activo a la vez; id vacío significa "todo apagado".
+const EFECTOS = [
+  { id: "velitas", nombre: "Noche de Velitas", descripcion: "Luces cálidas flotando." },
+  { id: "navidad", nombre: "Navidad", descripcion: "Nieve y destellos dorados." },
+  { id: "anonuevo", nombre: "Año Nuevo", descripcion: "Fuegos artificiales y confeti." },
+  { id: "flores", nombre: "Mujer y Madre", descripcion: "Pétalos rosados cayendo." },
+  { id: "independencia", nombre: "Independencia", descripcion: "Confeti tricolor." },
+  { id: "amor", nombre: "Amor y Amistad", descripcion: "Corazones y brillos." },
+];
+const INTENSIDADES = ["suave", "normal", "festiva"];
+
 let datos = null;
 
 const cargarDatos = () => {
@@ -171,6 +184,11 @@ const cargarDatos = () => {
   if (typeof datos.hero.escala !== "number") datos.hero.escala = 1;
   if (typeof datos.hero.x !== "number") datos.hero.x = 0;
   if (typeof datos.hero.y !== "number") datos.hero.y = 0;
+  if (!datos.efecto || typeof datos.efecto !== "object") datos.efecto = {};
+  if (!EFECTOS.some((e) => e.id === datos.efecto.id)) datos.efecto.id = "";
+  if (!INTENSIDADES.includes(datos.efecto.intensidad)) {
+    datos.efecto.intensidad = "normal";
+  }
   if (!datos.textos || typeof datos.textos !== "object") datos.textos = {};
   if (!datos.textos.hero || typeof datos.textos.hero !== "object") {
     datos.textos.hero = {};
@@ -968,12 +986,45 @@ const minimoExistencia = () => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
+const efectoActual = () => {
+  const e = datos.efecto || {};
+  const def = EFECTOS.find((x) => x.id === e.id);
+  if (!def) return null;
+  return {
+    id: def.id,
+    intensidad: INTENSIDADES.includes(e.intensidad) ? e.intensidad : "normal",
+  };
+};
+
+// Permite al super previsualizar cualquier efecto con ?efecto=<id> sin
+// publicarlo. Para el resto de visitantes solo cuenta el efecto activo.
+const efectoParaPagina = (req, sesion) => {
+  const activo = efectoActual();
+  if (!sesion || sesion.rol !== "super") return activo;
+  let pedido = null;
+  try {
+    pedido = new URL(req.url, "http://local").searchParams.get("efecto");
+  } catch (_) {
+    return activo;
+  }
+  if (pedido === null) return activo;
+  if (!pedido || pedido === "ninguno") return null;
+  const def = EFECTOS.find((e) => e.id === pedido);
+  if (!def) return activo;
+  const intensidad =
+    datos.efecto && INTENSIDADES.includes(datos.efecto.intensidad)
+      ? datos.efecto.intensidad
+      : "normal";
+  return { id: def.id, intensidad };
+};
+
 const webConfig = () => {
   const cat = catalogoWeb();
   const web = (cat && cat.web) || {};
   return {
     monto_minimo: Number(web.monto_minimo || 0),
     cliente_nombre: String(web.cliente_nombre || ""),
+    efecto: efectoActual(),
   };
 };
 
@@ -1152,6 +1203,9 @@ const aplicar = (html, variables) => {
 
 const variablesBase = (req, sesion) => {
   const icono = favicon();
+  const efecto = efectoParaPagina(req, sesion);
+  const configWeb = webConfig();
+  configWeb.efecto = efecto;
   return {
     NAV: navHTML(""),
     CUENTA: cuentaHTML(sesion),
@@ -1173,7 +1227,10 @@ const variablesBase = (req, sesion) => {
     MARCA_TEXTO_2: escapar(textoMarca(2)),
     CATEGORIAS_LISTA: categoriasListaHTML(),
     CATEGORIAS_JSON: JSON.stringify(categoriasPublicas()).replace(/</g, "\\u003c"),
-    WEB_CONFIG_JSON: JSON.stringify(webConfig()).replace(/</g, "\\u003c"),
+    WEB_CONFIG_JSON: JSON.stringify(configWeb).replace(/</g, "\\u003c"),
+    EFECTO_SCRIPT: efecto
+      ? `<script src="/js/efectos.js?v=${VERSION}" defer></script>`
+      : "",
     CSS_ESTILOS: `/css/estilos.css?v=${VERSION}`,
     CSS_ADMIN: `/css/admin.css?v=${VERSION}`,
     CSS_PDF: `/css/pdf.css?v=${VERSION}`,
@@ -1452,6 +1509,7 @@ const ERRORES = {
     "El panel aún no tiene las categorías. Actualiza el agente y el panel.",
   sincronizar: "No se pudo sincronizar. Revisa la conexión con el panel.",
   producto: "Esa referencia no está en el catálogo.",
+  efecto: "Ese efecto de temporada no existe.",
 };
 
 const avisoError = (codigo) =>
@@ -1477,6 +1535,7 @@ const AVISOS_OK = {
   detalle: "Texto de la categoría actualizado.",
   minimo: "Existencia mínima actualizada.",
   orden: "Orden de categorías actualizado.",
+  efecto: "Efecto de temporada actualizado.",
 };
 
 const avisoOk = (codigo) =>
@@ -1485,6 +1544,68 @@ const avisoOk = (codigo) =>
         AVISOS_OK[codigo]
       )}</p>`
     : "";
+
+const efectosBloqueHTML = () => {
+  const e = datos.efecto || {};
+  const actual = EFECTOS.find((x) => x.id === e.id) || null;
+  const intensidad = INTENSIDADES.includes(e.intensidad) ? e.intensidad : "normal";
+  const opciones = [
+    { id: "", nombre: "Ninguno", descripcion: "Todo apagado." },
+    ...EFECTOS,
+  ];
+  const opcionesHTML = opciones
+    .map((o) => {
+      const marcado = (e.id || "") === o.id ? " checked" : "";
+      const probar = o.id
+        ? `<a class="admin__efecto-probar" href="/?efecto=${encodeURIComponent(
+            o.id
+          )}" target="_blank" rel="noopener">Probar</a>`
+        : "";
+      const clave = o.id || "ninguno";
+      return `<div class="admin__efecto">
+          <input id="efecto-${clave}" type="radio" name="id"
+                 value="${escapar(o.id)}"${marcado}>
+          <label class="admin__efecto-texto" for="efecto-${clave}">
+            <strong>${escapar(o.nombre)}</strong>
+            <small>${escapar(o.descripcion)}</small>
+          </label>
+          ${probar}
+        </div>`;
+    })
+    .join("");
+  const intensidadHTML = INTENSIDADES.map(
+    (v) =>
+      `<option value="${v}"${v === intensidad ? " selected" : ""}>${v}</option>`
+  ).join("");
+  return `<section class="admin__bloque" aria-labelledby="efectos-titulo">
+      <h2 id="efectos-titulo">Efectos de temporada</h2>
+      <p class="admin__texto">
+        Solo puede haber <strong>uno activo a la vez</strong>. Elige “Ninguno”
+        para apagarlos todos. Esta sección solo la ves tú; la cuenta de
+        administración de la clienta no tiene acceso.
+      </p>
+      <p class="admin__estado">Ahora: ${
+        actual ? escapar(actual.nombre) : "Todo apagado"
+      }</p>
+      <form class="admin__form" method="post" action="/admin/efectos">
+        <fieldset class="admin__efectos">
+          <legend>Efecto</legend>
+          ${opcionesHTML}
+        </fieldset>
+        <label for="efecto-intensidad">Intensidad</label>
+        <select id="efecto-intensidad" name="intensidad">${intensidadHTML}</select>
+        <div class="admin__efecto-botones">
+          <button class="boton boton--rosa" type="submit">Guardar efecto</button>
+          <button class="boton boton--contorno" type="submit" name="accion"
+                  value="apagar">Desactivar todo</button>
+        </div>
+      </form>
+      <p class="admin__sub">
+        “Probar” abre el sitio con tu sesión de super; los visitantes no ven el
+        efecto hasta que lo guardes como activo.
+      </p>
+    </section>`;
+};
 
 const panelBloqueHTML = () => {
   const panel = datos.panel || {};
@@ -2420,6 +2541,7 @@ const manejar = async (req, res) => {
     const secciones = esSuper
       ? [
           ["configuracion", "Configuración"],
+          ["efectos", "Efectos"],
           ["diseno", "Diseño"],
           ["productos", "Productos"],
           ["usuarios", "Usuarios"],
@@ -2433,6 +2555,7 @@ const manejar = async (req, res) => {
     const tab = secciones.some(([id]) => id === pedida) ? pedida : "diseno";
     const bloques = {
       configuracion: esSuper ? panelBloqueHTML() : "",
+      efectos: esSuper ? efectosBloqueHTML() : "",
       diseno: heroBloqueHTML(),
       productos: productosBloqueHTML(),
       usuarios: usuariosBloqueHTML(sesion),
@@ -2498,6 +2621,32 @@ const manejar = async (req, res) => {
       await sincronizarCatalogo();
     } catch (_) {}
     redirigir(req, res, "/admin?ok=1&tab=configuracion");
+    return;
+  }
+
+  // efectos de temporada (solo super)
+  if (ruta === "/admin/efectos" && metodo === "POST") {
+    if (!sesion) {
+      redirigir(req, res, "/entrar");
+      return;
+    }
+    if (sesion.rol !== "super") {
+      redirigir(req, res, "/admin?error=permiso&tab=efectos");
+      return;
+    }
+    const campos = await formulario(req);
+    const accion = String(campos.get("accion") || "");
+    let id = String(campos.get("id") || "").trim();
+    if (accion === "apagar") id = "";
+    if (id && !EFECTOS.some((e) => e.id === id)) {
+      redirigir(req, res, "/admin?error=efecto&tab=efectos");
+      return;
+    }
+    let intensidad = String(campos.get("intensidad") || "normal");
+    if (!INTENSIDADES.includes(intensidad)) intensidad = "normal";
+    datos.efecto = { id, intensidad };
+    guardarDatos();
+    redirigir(req, res, "/admin?ok=efecto&tab=efectos");
     return;
   }
 

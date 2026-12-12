@@ -1024,3 +1024,89 @@
 .admin__pdf-card h2 { margin: 0; font-size: 1rem; }
 .admin__pdf-card .boton { align-self: flex-start; }
 .admin__pdf-card .admin__sub { margin: 0; font-size: .78rem; }
+
+/* ---------- efectos de temporada ---------- */
+
+.admin__efectos {
+  border: 0;
+  margin: 0 0 .9rem;
+  padding: 0;
+  display: grid;
+  gap: .5rem;
+}
+
+.admin__efectos legend {
+  font-weight: 600;
+  margin-bottom: .4rem;
+}
+
+.admin__efecto {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .6rem .8rem;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: var(--blanco);
+  cursor: pointer;
+}
+
+.admin__efecto:hover {
+  border-color: var(--rosa-suave);
+}
+
+.admin__efecto:has(input:checked) {
+  border-color: var(--rosa);
+  background: var(--rosa-tenue);
+}
+
+.admin__efecto input {
+  margin: 0;
+  accent-color: var(--rosa);
+}
+
+.admin__efecto input[type="radio"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.admin__efecto-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.admin__efecto-texto strong {
+  font-size: .95rem;
+  color: var(--tinta);
+}
+
+.admin__efecto-texto small {
+  color: var(--tinta-suave);
+  font-size: .8rem;
+}
+
+.admin__efecto-probar {
+  margin-left: auto;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--rosa-oscuro);
+}
+
+.admin__efecto-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-top: .4rem;
+}
+
+.admin__efecto-botones .boton {
+  margin-top: 0;
+}
