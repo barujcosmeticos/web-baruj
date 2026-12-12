@@ -27,15 +27,6 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.5c0-1.3-1.3-2.4-3-2.4s-3 1-3 2.2c0 3.1 6 1.7 6 4.7 0 1.3-1.3 2.3-3 2.3s-3-1.1-3-2.4"/></svg>';
   };
 
-  const sinCategoriaPdf = (texto, categoria) => {
-    const palabras = String(categoria || "").split(/[\s-]+/)
-      .filter(Boolean)
-      .map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-    if (!palabras.length) return String(texto || "");
-    const prefijo = new RegExp("^" + palabras.join("[\\s-]+") + "[\\s-]+", "i");
-    return String(texto || "").replace(prefijo, "").trim() || String(texto || "");
-  };
-
   /* A2 entrega los nombres en mayúsculas; en el PDF se muestran en frase:
      primera letra en mayúscula y el resto en minúscula. */
   const enFrase = (texto) => {
@@ -272,7 +263,7 @@
       <section class="pdf-page"><img class="pdf-full" src="${escaparPdf(portada)}" alt=""></section>
       <section class="pdf-page"><img class="pdf-full" src="/assets/pdf/pagina-2.png" alt=""></section>
       ${REFS_CATALOGO.filter((r) => String(r.cat) === codigo && r.pub === true).map((r) => {
-        const descripcion = enFrase(sinCategoriaPdf(r.t || "", nombre));
+        const descripcion = enFrase(r.t || "");
         const precio = r.pr == null ? "Precio por WhatsApp" : precioPdf.format(Number(r.pr) || 0);
         const imagen = r.img || "/assets/pdf/sin-foto.jpg";
         return `

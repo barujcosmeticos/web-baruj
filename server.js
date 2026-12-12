@@ -734,6 +734,14 @@ const fotoCategoria = (categoria) => {
 
 const CARPETA_PDF_CATEGORIAS = path.join(DATOS_DIR, "pdf-categorias");
 
+const slugPdf = (texto) =>
+  String(texto || "categoria")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "categoria";
+
 const portadaPdf = (codigo) => {
   const clave = claveFoto(codigo);
   for (const extension of ["webp", "png", "jpg", "jpeg"]) {
@@ -1864,7 +1872,7 @@ const productosBloqueHTML = () => {
                   <p class="admin__sub" data-pdf-portada-estado role="status"></p>
                 </form>
                 <a class="boton boton--rosa boton--compacto"
-                   href="/pdf/categoria/${encodeURIComponent(c.codigo)}">
+                   href="/pdf/categoria/${encodeURIComponent(c.codigo)}/${slugPdf(c.nombre)}.pdf">
                   Generar PDF
                 </a>
               </div>
@@ -2034,7 +2042,7 @@ const categoriasPdfVendedorHTML = () => {
           ${
             portada
               ? `<a class="boton boton--rosa boton--compacto"
-                     href="/pdf/categoria/${encodeURIComponent(c.id)}">
+                     href="/pdf/categoria/${encodeURIComponent(c.id)}/${slugPdf(c.nombre)}.pdf">
                    Descargar PDF
                  </a>`
               : `<button type="button" class="boton boton--rosa boton--compacto"
@@ -2594,9 +2602,9 @@ const manejar = async (req, res) => {
     }
     let codigo = "";
     try {
-      codigo = decodeURIComponent(
-        ruta.slice("/pdf/categoria/".length).replace(/\/+$/, "")
-      );
+      const partes = ruta.slice("/pdf/categoria/".length)
+        .split("/").filter(Boolean);
+      codigo = decodeURIComponent(partes[0] || "");
     } catch (_) {
       codigo = "";
     }
@@ -2640,12 +2648,9 @@ const manejar = async (req, res) => {
     });
     try {
       const pdf = await generarPdfHtml(html);
-      const slug = String(categoria.nombre || "categoria")
-        .normalize("NFD").replace(/[̀-ͯ]/g, "")
-        .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       responder(req, res, 200, "application/pdf", pdf, {
         "Content-Disposition":
-          `inline; filename="catalogo-${slug || "categoria"}.pdf"`,
+          `inline; filename="${slugPdf(categoria.nombre)}.pdf"`,
         "Content-Length": pdf.length,
         "Accept-Ranges": "none",
         "Cache-Control": "no-store, max-age=0",
