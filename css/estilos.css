@@ -1494,7 +1494,18 @@ html.motion-off [data-revelar] {
 }
 
 @media (max-width: 599px) {
-  .cabecera__productos { display: inline-flex; }
+  .cabecera__productos {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    padding: 0 .8rem;
+    border-radius: 999px;
+    font-size: .8rem;
+    font-weight: 600;
+    letter-spacing: .01em;
+    white-space: nowrap;
+  }
 }
 
 /* ---------- Ventana de categorías ---------- */
