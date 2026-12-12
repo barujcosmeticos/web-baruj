@@ -1268,5 +1268,14 @@
     }
   });
 
+  // Al pulsar "Probar" en un efecto, deja seleccionada esa opción para que
+  // luego baste con "Aplicar efecto".
+  document.querySelectorAll("[data-efecto-probar]").forEach((enlace) => {
+    enlace.addEventListener("click", () => {
+      const fila = enlace.closest(".admin__efecto");
+      const radio = fila && fila.querySelector('input[type="radio"]');
+      if (radio) radio.checked = true;
+    });
+  });
 
 })();

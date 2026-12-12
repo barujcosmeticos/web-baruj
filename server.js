@@ -1559,7 +1559,8 @@ const efectosBloqueHTML = () => {
       const probar = o.id
         ? `<a class="admin__efecto-probar" href="/?efecto=${encodeURIComponent(
             o.id
-          )}" target="_blank" rel="noopener">Probar</a>`
+          )}" target="_blank" rel="noopener"
+            data-efecto-probar>Probar</a>`
         : "";
       const clave = o.id || "ninguno";
       return `<div class="admin__efecto">
@@ -1580,9 +1581,10 @@ const efectosBloqueHTML = () => {
   return `<section class="admin__bloque" aria-labelledby="efectos-titulo">
       <h2 id="efectos-titulo">Efectos de temporada</h2>
       <p class="admin__texto">
-        Solo puede haber <strong>uno activo a la vez</strong>. Elige “Ninguno”
-        para apagarlos todos. Esta sección solo la ves tú; la cuenta de
-        administración de la clienta no tiene acceso.
+        Solo puede haber <strong>uno activo a la vez</strong>. Selecciona una
+        opción y pulsa <strong>Aplicar efecto</strong>; para apagar todo usa
+        <strong>Desactivar todo</strong>. Esta sección solo la ves tú; la cuenta
+        de administración de la clienta no tiene acceso.
       </p>
       <p class="admin__estado">Ahora: ${
         actual ? escapar(actual.nombre) : "Todo apagado"
@@ -1595,7 +1597,7 @@ const efectosBloqueHTML = () => {
         <label for="efecto-intensidad">Intensidad</label>
         <select id="efecto-intensidad" name="intensidad">${intensidadHTML}</select>
         <div class="admin__efecto-botones">
-          <button class="boton boton--rosa" type="submit">Guardar efecto</button>
+          <button class="boton boton--rosa" type="submit">Aplicar efecto</button>
           <button class="boton boton--contorno" type="submit" name="accion"
                   value="apagar">Desactivar todo</button>
         </div>
@@ -2646,6 +2648,7 @@ const manejar = async (req, res) => {
     if (!INTENSIDADES.includes(intensidad)) intensidad = "normal";
     datos.efecto = { id, intensidad };
     guardarDatos();
+    console.log(`[efectos] guardado: ${id || "ninguno"} · ${intensidad}`);
     redirigir(req, res, "/admin?ok=efecto&tab=efectos");
     return;
   }
