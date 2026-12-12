@@ -1559,7 +1559,7 @@ const efectosBloqueHTML = () => {
       const probar = o.id
         ? `<a class="admin__efecto-probar" href="/?efecto=${encodeURIComponent(
             o.id
-          )}&movimiento=1" target="_blank" rel="noopener"
+          )}" target="_blank" rel="noopener"
             data-efecto-probar>Probar</a>`
         : "";
       const clave = o.id || "ninguno";
@@ -1589,7 +1589,6 @@ const efectosBloqueHTML = () => {
       <p class="admin__estado">Ahora: ${
         actual ? escapar(actual.nombre) : "Todo apagado"
       }</p>
-      <p class="admin__sub" id="efecto-movimiento" hidden></p>
       <form class="admin__form" method="post" action="/admin/efectos">
         <fieldset class="admin__efectos">
           <legend>Efecto</legend>

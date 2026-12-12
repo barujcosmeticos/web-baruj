@@ -16,27 +16,24 @@
   const efecto = config && config.efecto;
   if (!efecto || !efecto.id) return;
 
-  const reduce = window.matchMedia
-    ? window.matchMedia("(prefers-reduced-motion: reduce)")
-    : null;
-  const forzar =
-    new URLSearchParams(window.location.search).get("movimiento") === "1";
-  if (reduce && reduce.matches && !forzar) return;
+  // Este efecto es decorativo y el sitio lo activa a mano desde el panel;
+  // se muestra aunque el sistema tenga activado "reducir movimiento".
 
   const PRESETS = {
     velitas: {
-      base: 60,
-      max: 110,
+      base: 70,
+      max: 120,
       mix: [{ kind: "light", weight: 1 }],
       colors: ["#f0a500", "#e08a00", "#ffbf47", "#c96f00"],
-      size: [1.4, 3.2],
+      size: [2.4, 4.6],
+      alpha: [0.7, 1],
       vy: [-0.3, -0.08],
       vx: [-0.06, 0.06],
       sway: 0.35,
       life: [4, 9],
     },
     navidad: {
-      base: 140,
+      base: 150,
       max: 240,
       mix: [
         { kind: "snow", weight: 0.86 },
@@ -44,8 +41,8 @@
       ],
       colors: ["#8fb0d6", "#6f95c2", "#a8c4e4", "#5d84b3"],
       colorsTwinkle: ["#f0c96a", "#ffe09a", "#fff3cc"],
-      size: [2.4, 5.6],
-      alpha: [0.72, 1],
+      size: [1.9, 4.0],
+      alpha: [0.75, 1],
       vy: [0.25, 0.9],
       vx: [-0.25, 0.25],
       sway: 0.6,
@@ -56,7 +53,8 @@
       max: 150,
       mix: [{ kind: "confetti", weight: 1 }],
       colors: ["#e0b84f", "#f0d27a", "#c9a23a", "#c9d6e8", "#e05252", "#4f9fd6"],
-      size: [2.6, 5.8],
+      size: [3.2, 6],
+      alpha: [0.8, 1],
       vy: [0.35, 1.1],
       vx: [-0.4, 0.4],
       sway: 0.7,
@@ -64,11 +62,12 @@
       fireworks: true,
     },
     flores: {
-      base: 65,
-      max: 120,
+      base: 75,
+      max: 130,
       mix: [{ kind: "petal", weight: 1 }],
       colors: ["#f7a1b5", "#f26d8d", "#ffd1dc", "#e94f6d", "#ffb3c6"],
-      size: [3, 6.5],
+      size: [3.4, 6.2],
+      alpha: [0.75, 1],
       vy: [0.25, 0.75],
       vx: [-0.3, 0.3],
       sway: 0.8,
@@ -79,22 +78,24 @@
       max: 190,
       mix: [{ kind: "confetti", weight: 1 }],
       colors: ["#fcd116", "#003893", "#ce1126", "#fcd116", "#003893"],
-      size: [3, 6],
+      size: [3.2, 6],
+      alpha: [0.8, 1],
       vy: [0.4, 1.2],
       vx: [-0.45, 0.45],
       sway: 0.6,
       life: [6, 12],
     },
     amor: {
-      base: 60,
-      max: 110,
+      base: 70,
+      max: 120,
       mix: [
         { kind: "heart", weight: 0.82 },
         { kind: "twinkle", weight: 0.18 },
       ],
       colors: ["#ff5d8f", "#ff8fab", "#ffc2d1", "#e63966", "#ff7aa2"],
       colorsTwinkle: ["#ffd6e0", "#fff0f3", "#ffb3c6"],
-      size: [3, 5.8],
+      size: [3.2, 5.8],
+      alpha: [0.75, 1],
       vy: [0.25, 0.8],
       vx: [-0.3, 0.3],
       sway: 0.8,
@@ -373,15 +374,6 @@
     if (document.hidden) stop();
     else start();
   });
-
-  if (reduce && reduce.addEventListener) {
-    reduce.addEventListener("change", (ev) => {
-      if (ev.matches) {
-        stop();
-        canvas.remove();
-      }
-    });
-  }
 
   window.addEventListener("resize", resize, { passive: true });
   raf = requestAnimationFrame(step);
