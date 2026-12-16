@@ -212,9 +212,14 @@
   };
 
   const ajustarFotoProductoPdf = async (contenedor) => {
-    const ANCHO = 820;
-    const ALTO = 880;
-    const CAJA = ANCHO / ALTO;
+    // El PDF incrusta la foto como imagen raster. Se compone al doble de
+    // resolución para que no se vea suave frente al texto vectorial.
+    const ANCHO_CSS = 820;
+    const ALTO_CSS = 880;
+    const ESCALA = 2;
+    const ANCHO = ANCHO_CSS * ESCALA;
+    const ALTO = ALTO_CSS * ESCALA;
+    const CAJA = ANCHO_CSS / ALTO_CSS;
     for (const seccion of contenedor.querySelectorAll(".pdf-producto")) {
       const imagen = seccion.querySelector(".pdf-foto");
       if (!imagen || !imagen.naturalWidth || !imagen.naturalHeight) continue;
@@ -244,13 +249,13 @@
       ctx.drawImage(fuente, (ANCHO - ancho) / 2, (ALTO - alto) / 2, ancho, alto);
       let url = "";
       try {
-        url = lienzo.toDataURL("image/webp", 0.9);
+        url = lienzo.toDataURL("image/webp", 0.92);
       } catch (_) {
         url = "";
       }
       if (url) await cargarSrc(imagen, url);
-      imagen.style.width = ANCHO + "px";
-      imagen.style.height = ALTO + "px";
+      imagen.style.width = ANCHO_CSS + "px";
+      imagen.style.height = ALTO_CSS + "px";
       imagen.style.left = "0px";
       imagen.style.top = "0px";
     }
