@@ -80,27 +80,18 @@
     } catch (_) {
       return null;
     }
-    // Color medio del borde (ignorando transparencias) y su desviación.
-    let fr = 0, fg = 0, fb = 0, vr = 0, vg = 0, vb = 0, n = 0;
+    // Color medio del borde (ignorando transparencias).
+    let fr = 0, fg = 0, fb = 0, n = 0;
     const sumar = (x, y) => {
       const i = (y * w + x) * 4;
       if (datos[i + 3] < 24) return;
-      const r = datos[i], g = datos[i + 1], b = datos[i + 2];
-      fr += r; fg += g; fb += b;
-      vr += r * r; vg += g * g; vb += b * b;
+      fr += datos[i]; fg += datos[i + 1]; fb += datos[i + 2];
       n++;
     };
     for (let x = 0; x < w; x += 2) { sumar(x, 0); sumar(x, h - 1); }
     for (let y = 0; y < h; y += 2) { sumar(0, y); sumar(w - 1, y); }
     const hayFondo = n > 0;
     if (hayFondo) { fr /= n; fg /= n; fb /= n; }
-    const desvio = hayFondo
-      ? Math.sqrt(
-          Math.max(0, vr / n - fr * fr) +
-          Math.max(0, vg / n - fg * fg) +
-          Math.max(0, vb / n - fb * fb)
-        )
-      : 0;
     const umbral = 70;
     let x0 = w, y0 = h, x1 = -1, y1 = -1;
     for (let y = 0; y < h; y++) {
@@ -130,8 +121,6 @@
       y: Math.max(0, Math.round(y0 / escala) + borde),
       ancho: Math.max(1, Math.min(imagen.naturalWidth, Math.round(ancho) - borde * 2)),
       alto: Math.max(1, Math.min(imagen.naturalHeight, Math.round(alto) - borde * 2)),
-      fondo: hayFondo ? [fr, fg, fb] : null,
-      uniforme: hayFondo && desvio < 20,
     };
   };
 
@@ -142,51 +131,10 @@
     const lienzo = document.createElement("canvas");
     lienzo.width = ancho;
     lienzo.height = alto;
-    const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+    const ctx = lienzo.getContext("2d");
     ctx.drawImage(imagen, corte.x, corte.y, ancho, alto, 0, 0, ancho, alto);
-    // Si el fondo es uniforme, se vuelve transparente desde los bordes:
-    // así desaparecen las esquinas blancas y se ve el fondo desenfocado.
-    if (corte.fondo && corte.uniforme) {
-      try {
-        const datos = ctx.getImageData(0, 0, ancho, alto);
-        const d = datos.data;
-        const [br, bg, bb] = corte.fondo;
-        const tolerancia = 48;
-        const visto = new Uint8Array(ancho * alto);
-        const cola = [];
-        const probar = (x, y) => {
-          if (x < 0 || y < 0 || x >= ancho || y >= alto) return;
-          const p = y * ancho + x;
-          if (visto[p]) return;
-          const i = p * 4;
-          if (d[i + 3] < 24) {
-            visto[p] = 1;
-            cola.push(p);
-            return;
-          }
-          const dif =
-            Math.abs(d[i] - br) + Math.abs(d[i + 1] - bg) + Math.abs(d[i + 2] - bb);
-          if (dif > tolerancia) return;
-          visto[p] = 1;
-          d[i + 3] = 0;
-          cola.push(p);
-        };
-        for (let x = 0; x < ancho; x++) { probar(x, 0); probar(x, alto - 1); }
-        for (let y = 0; y < alto; y++) { probar(0, y); probar(ancho - 1, y); }
-        for (let i = 0; i < cola.length; i++) {
-          const p = cola[i];
-          const x = p % ancho;
-          const y = (p / ancho) | 0;
-          probar(x + 1, y);
-          probar(x - 1, y);
-          probar(x, y + 1);
-          probar(x, y - 1);
-        }
-        ctx.putImageData(datos, 0, 0);
-      } catch (_) {
-        /* si falla, se deja la foto recortada sin transparencia */
-      }
-    }
+    // No se hace transparente el fondo: muchas fotos traen ropa o
+    // productos blancos y el relleno se comía esas partes.
     return { lienzo, ancho, alto };
   };
 
@@ -225,7 +173,9 @@
       if (!imagen || !imagen.naturalWidth || !imagen.naturalHeight) continue;
       const src = imagen.getAttribute("src") || "";
       const marcador = src.includes("/assets/pdf/sin-foto.jpg");
-      const recorte = marcador ? null : recortarImagen(imagen, medirRecorte(imagen));
+      const recorte = marcador
+        ? null
+        : recortarImagen(imagen, medirRecorte(imagen));
       const fuente = recorte ? recorte.lienzo : imagen;
       const w = recorte ? recorte.ancho : imagen.naturalWidth;
       const h = recorte ? recorte.alto : imagen.naturalHeight;
