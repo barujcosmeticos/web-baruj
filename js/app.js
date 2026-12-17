@@ -756,13 +756,8 @@
 
     fichaMedia.dataset.cat = producto.categoria;
     fichaMedia.innerHTML = producto.imagen
-      ? `<span class="ficha__fondo" aria-hidden="true"></span>
-         <img src="${escapar(producto.imagen)}" alt="">`
+      ? `<img src="${escapar(producto.imagen)}" alt="">`
       : icono(producto.icono);
-    if (producto.imagen) {
-      const fondo = fichaMedia.querySelector(".ficha__fondo");
-      if (fondo) fondo.style.backgroundImage = `url("${producto.imagen}")`;
-    }
     fichaCategoria.textContent = categoria;
     fichaNombre.textContent = producto.nombre;
     if (fichaReferencia) {
