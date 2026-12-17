@@ -1185,10 +1185,21 @@ button, input, select { font: inherit; color: inherit; }
 }
 .ficha[open] { display: grid; }
 .ficha__media {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: 240px;
   overflow: hidden;
+}
+.ficha__fondo {
+  position: absolute;
+  inset: -10%;
+  z-index: 0;
+  background-position: center;
+  background-size: cover;
+  filter: blur(18px) saturate(1.05);
+  transform: scale(1.08);
+  opacity: .55;
 }
 .ficha__media .icono {
   width: 5.5rem;
@@ -1196,7 +1207,11 @@ button, input, select { font: inherit; color: inherit; }
   color: var(--oro-texto);
   stroke-width: 1.1;
 }
-.ficha__media img { object-fit: contain; }
+.ficha__media img {
+  position: relative;
+  z-index: 1;
+  object-fit: contain;
+}
 .ficha__cuerpo { padding: 1.6rem 1.5rem 1.8rem; }
 .ficha__categoria {
   font-size: .76rem;
